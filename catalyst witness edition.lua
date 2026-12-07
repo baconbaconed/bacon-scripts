@@ -1,5 +1,5 @@
 --[[ i hate catalyst so much it give me pain in butt
-like 76 modes? idk prob
+like 64 modes? idk prob
 best fling ever trust 
 i love catalylyst
 if you ever say catalylyst bad ill use sniper on your home 
@@ -29,8 +29,12 @@ do
     if not ok then return end
 end
 pcall(function() game:GetService("NetworkClient"):SetOutgoingKBPSLimit(0) end)
+_catOrigSimRadius = 1000
+pcall(function() if LP and LP.SimulationRadius then _catOrigSimRadius = LP.SimulationRadius end end)
+pcall(function() if type(gethiddenproperty) == "function" then local v = gethiddenproperty(LP, "SimulationRadius") if type(v) == "number" and v > 0 then _catOrigSimRadius = v end end end)
 _catOrigAllowSleep = true
 pcall(function() _catOrigAllowSleep = settings().Physics.AllowSleep end)
+pcall(function() settings().Physics.AllowSleep = false end)
 workspace.FallenPartsDestroyHeight = 0/0 -- PLEASE remove this if you deem necessary, i added this solely so your parts dont instantly get fucking obliterated by the void when u try flinging someone
 pcall(function()
     for _, o in ipairs(workspace:GetChildren()) do
@@ -84,7 +88,7 @@ if vrEnabled then
         Instance.new("UICorner", panel).CornerRadius = UDim.new(0, 8)
 
         _vrKeyBtns = {}
-        local keys = {"Z","X","C","V","B","H","P","T","J","Y","U","Q","R","F","G"}
+        local keys = {"Z","X","C","V","B","H","P","T","J","Y","U","Q","R","F"}
         local yOff = 8
         for _, k in ipairs(keys) do
             local btn = Instance.new("TextButton")
@@ -116,7 +120,7 @@ if vrEnabled then
 
         _vrModeKeys = {
             Stickman = {"Z","X","C","P","T","J","Y","U","Q"},
-            Hand = {"Z","X","Q","U","Y","C","B","H","V","G"},
+            Hand = {"Z","X","Q","U","Y","C","B","H","V"},
             ["Hollow Porpole"] = {"Z","X"},
             Face = {"Q"},
         }
@@ -159,7 +163,8 @@ do
         end
     end)
     if isMobile then
-	   print("grrrrrrrrr you mobile stinky delta blud kill murder now")
+       -- pcall(function() LP:Kick("Catalyst is not built for mobile, and never will be, i apologize") end)
+       -- return
     end
 end
 
@@ -273,7 +278,7 @@ local function fixCanQueryForRaycast()
         if not part:IsA("BasePart") then return end
         if part:GetAttribute("_cat_canquery_hooked") then return end
         if part.Name == "HLProxy" then
-            pcall(function() part.CanQuery = false end) -- this annoys me why is canquery on by default? makes no sense
+            pcall(function() part.CanQuery = false end) -- this annoys me
             return
         end
         local proxModel = part:FindFirstAncestorOfClass("Model")
@@ -315,9 +320,33 @@ local function fixCanQueryForRaycast()
             return
         end
         if not part.Anchored and part.AssemblyMass ~= math.huge then
+            if part.Transparency > 0.80 then
+                pcall(function() part.CanQuery = false end)
+            else
+                pcall(function() part.CanQuery = true end)
+            end
+            if not part:GetAttribute("_cat_canquery_hooked") then
+                part:SetAttribute("_cat_canquery_hooked", true)
+                partTransparencyConns[part] = part:GetPropertyChangedSignal("Transparency"):Connect(function()
+                    if hasClickDetector(part) then
+                        pcall(function() part.CanQuery = true end)
+                        return
+                    end
+                    if part.Transparency > 0.80 then
+                        pcall(function() part.CanQuery = false end)
+                    else
+                        pcall(function() part.CanQuery = true end)
+                    end
+                end)
+            end
             return
         end
         if part.AssemblyMass == math.huge then
+            if part.Transparency <= 0.80 then
+                pcall(function() part.CanQuery = true end)
+            else
+                pcall(function() part.CanQuery = false end)
+            end
             return
         end
 
@@ -346,56 +375,26 @@ local function fixCanQueryForRaycast()
     end
     if not _G._catDescendantDispatcher then
         _G._catDescendantDispatcher = true
-        _G._catDescQueue = _G._catDescQueue or {}
-        _G._catDescAllow = _G._catDescAllow or {
-            ClickDetector = true,
-            Part = true, MeshPart = true, UnionOperation = true,
-            WedgePart = true, CornerWedgePart = true, TrussPart = true,
-            SpawnLocation = true, Seat = true, VehicleSeat = true,
-            Terrain = true,
-        }
         _G._catDescendantConn = workspace.DescendantAdded:Connect(function(d)
             if NX and NX.dead then return end
-            if not d or not d.Parent then return end
-            if not _G._catDescAllow[d.ClassName] then return end
-            local q = _G._catDescQueue
-            if #q < 8192 then table.insert(q, d) end
-        end)
-        if not _G._catDescDrain then
-            _G._catDescDrain = true
-            task.spawn(function()
-                while true do
-                    if NX and NX.dead then return end
-                    local q = _G._catDescQueue
-                    if not q or #q == 0 then
-                        task.wait(0.1)
-                    else
-                        local budget = 48
-                        while budget > 0 and #q > 0 do
-                            local d = table.remove(q)
-                            budget = budget - 1
-                            if d and d.Parent then
-                                if d.ClassName == "ClickDetector" then
-                                    pcall(function()
-                                        local par = d.Parent
-                                        if par and par:IsA("BasePart") then par.CanQuery = true end
-                                    end)
-                                else
-                                    if d.Name == "HLProxy" then
-                                        pcall(function() d.CanQuery = false end)
-                                    else
-                                        local par = d.Parent
-                                        if par and par.Name == "CatalystSelectionProxy" then
-                                            pcall(function() d.CanQuery = false end)
-                                        end
-                                    end
-                                end
-                            end
-                        end
-                    end
+            if d:IsA("ClickDetector") then
+                pcall(function()
+                    local par = d.Parent
+                    if par and par:IsA("BasePart") then par.CanQuery = true end
+                end)
+                return
+            end
+            if d:IsA("BasePart") then
+                if d.Name == "HLProxy" then
+                    pcall(function() d.CanQuery = false end)
+                    return
                 end
-            end)
-        end
+                local par = d.Parent
+                if par and par.Name == "CatalystSelectionProxy" then
+                    pcall(function() d.CanQuery = false end)
+                end
+            end
+        end)
     end
 end
 
@@ -460,9 +459,8 @@ if not _G._networkAwakeFix then
     _G._networkAwakeFix = true
     task.spawn(function()
         while true do
-            task.wait(0.25)
+            task.wait(0.08)
             if NX and NX.dead then return end
-            if _G._catDisable and _G._catDisable.netAwake then return end
             if #selectedParts ~= 0 or next(frozenTargets) or next(assemblyExtras) then
                 for _, part in ipairs(selectedParts) do
                     if part and part.Parent and not part.Anchored then
@@ -488,10 +486,8 @@ if not _G._assemblyRootHammer then
     _G._assemblyRootHammer = true
     task.spawn(function()
         while true do
-            task.wait(0.5)
-            if NX and NX.dead then return end
-            if _G._catDisable and _G._catDisable.rootHammer then
-            else
+            task.wait(0.1)
+            do
                 for _, part in ipairs(selectedParts) do
                     if part and part.Parent and not part.Anchored then
                         local root = snapRoot(part)
@@ -518,39 +514,34 @@ if not _G._farOwnershipHammer then
     _G._farOwnershipHammer = true
     task.spawn(function()
         while true do
-            task.wait(0.2)
+            task.wait(0.05)
             if NX and NX.dead then return end
-            if _G._catDisable and _G._catDisable.farOwn then return end
             if #selectedParts ~= 0 then
                 local hrp = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
                 local myPos = (hrp and hrp.Position) or (Camera and Camera.CFrame.Position)
                 if myPos then
-                    local auction = {}
                     for _, part in ipairs(selectedParts) do
                         if part and part.Parent and not part.Anchored then
                             local dist = (part.Position - myPos).Magnitude
                             if dist > 25 then
-                                local origin = snapRoot(part) or part
-                                if origin and origin.Parent and not origin.Anchored then
-                                    auction[origin] = true
-                                    pcall(sethiddenproperty, origin, "NetworkIsSleeping", false)
+                                pcall(sethiddenproperty, part, "NetworkIsSleeping", false)
+                                local owned = false
+                                pcall(function() owned = ownedCached(part) end)
+                                if not owned then
+                                    pcall(function()
+                                        local ov = part.AssemblyLinearVelocity
+                                        part.AssemblyLinearVelocity = Vector3.new(100000, 100000, 100000)
+                                        part.AssemblyLinearVelocity = ov
+                                        local oa = part.AssemblyAngularVelocity
+                                        part.AssemblyAngularVelocity = Vector3.new(1000, 1000, 1000)
+                                        part.AssemblyAngularVelocity = oa
+                                    end)
+                                    pcall(reclaimAssembly, part)
+                                    local root = nil
+                                    pcall(function() root = snapRoot(part) end)
+                                    if root and root ~= part then pcall(reclaimAssembly, root) end
                                 end
                             end
-                        end
-                    end
-                    for origin in pairs(auction) do
-                        local owned = false
-                        pcall(function() owned = ownedCached(origin) end)
-                        if not owned then
-                            pcall(function()
-                                local ov = origin.AssemblyLinearVelocity
-                                origin.AssemblyLinearVelocity = Vector3.new(100000, 100000, 100000)
-                                origin.AssemblyLinearVelocity = ov
-                                local oa = origin.AssemblyAngularVelocity
-                                origin.AssemblyAngularVelocity = Vector3.new(1000, 1000, 1000)
-                                origin.AssemblyAngularVelocity = oa
-                            end)
-                            pcall(reclaimAssembly, origin)
                         end
                     end
                 end
@@ -562,9 +553,8 @@ if not _G._assemblyExtrasHammer then
     _G._assemblyExtrasHammer = true
     task.spawn(function()
         while true do
-            task.wait(0.3)
+            task.wait(0.1)
             if NX and NX.dead then return end
-            if _G._catDisable and _G._catDisable.asmExtras then return end
             if #selectedParts ~= 0 or next(assemblyExtras) then
                 if assemblyDirtyAt ~= 0 and tick() - assemblyDirtyAt > 0.5 then
                     assemblyDirtyAt = 0
@@ -587,14 +577,13 @@ if not _G._catSeatRelease then
     _G._catSeatRelease = true
     task.spawn(function()
         while true do
-            task.wait(3)
-            if _G._catDisable and _G._catDisable.seatRel then return end
+            task.wait(1)
             if #selectedParts > 0 and not frozen then
                 for _, s in ipairs(selectedParts) do
                     if s and s.Parent and not s.Anchored then
                         local busy = false
-                        local mates = cachedAssemblyParts(s)
-                        if type(mates) == "table" then
+                        local ok, mates = pcall(function() return s:GetConnectedParts(true) end)
+                        if ok and type(mates) == "table" then
                             local n = 0
                             for _, m in ipairs(mates) do
                                 n += 1
@@ -637,7 +626,7 @@ if not _G._catSeatRelease then
         end
     end)
 end
--- amogus
+
 if not _G._ownershipWatchdog then
     _G._ownershipWatchdog = true
     task.spawn(function()
@@ -666,23 +655,20 @@ end
 _catJitterSign = _catJitterSign or {}
 _catJitterAt = _catJitterAt or {}
 _G._catGen = ((_G._catGen or 0) + 1)
-_G._catDisable = _G._catDisable or {}
-_G._catProf = _G._catProf or {}
 
 if not _G._catSimLoop then
     _G._catSimLoop = true
     local myGen = _G._catGen
     task.spawn(function()
         while true do
-            task.wait(0.5)
+            task.wait(0.1)
             if myGen ~= _G._catGen then return end
             if NX and NX.dead then return end
-            if _G._catDisable and _G._catDisable.simLoop then
-            elseif #selectedParts > 0 then
+            if #selectedParts > 0 then
                 pcall(sethiddenproperty, LP, "SimulationRadius", math.huge)
                 pcall(function() settings().Physics.AllowSleep = false end)
             else
-                pcall(sethiddenproperty, LP, "SimulationRadius", math.huge)
+                pcall(sethiddenproperty, LP, "SimulationRadius", _catOrigSimRadius or math.huge)
                 pcall(function() settings().Physics.AllowSleep = _catOrigAllowSleep end)
             end
         end
@@ -696,20 +682,25 @@ do
     _G._catSteppedRetain = true
     _G._catSteppedRetainConn = RunService.Stepped:Connect(function()
         if NX and NX.dead then return end
-        if _G._catDisable and _G._catDisable.stepped then return end
         if #selectedParts == 0 then
-            pcall(sethiddenproperty, LP, "SimulationRadius", math.huge)
+            pcall(sethiddenproperty, LP, "SimulationRadius", _catOrigSimRadius or math.huge)
             return
         end
         pcall(sethiddenproperty, LP, "SimulationRadius", math.huge)
-        local auction = {}
         for _, part in ipairs(selectedParts) do
             if part and part.Parent and not part.Anchored then
                 pcall(sethiddenproperty, part, "NetworkIsSleeping", false)
-                local origin = snapRoot(part) or part
-                if origin and origin.Parent and not origin.Anchored and not auction[origin] then
-                    auction[origin] = true
-                    pcall(sethiddenproperty, origin, "NetworkIsSleeping", false)
+                local ownedS = false
+                pcall(function() ownedS = ownedCached(part) end)
+                if not ownedS then
+                    pcall(function()
+                        local ov = part.AssemblyLinearVelocity
+                        part.AssemblyLinearVelocity = Vector3.new(50000, 50000, 50000)
+                        part.AssemblyLinearVelocity = ov
+                        local oa = part.AssemblyAngularVelocity
+                        part.AssemblyAngularVelocity = Vector3.new(500, 500, 500)
+                        part.AssemblyAngularVelocity = oa
+                    end)
                 end
                 local nowT = tick()
                 if nowT - (_catJitterAt[part] or 0) > 0.2 then
@@ -774,20 +765,6 @@ do
                             bg.Enabled = (not dragging) and aoOn
                         end
                     end
-                end)
-            end
-        end
-        for origin in pairs(auction) do
-            local ownedS = false
-            pcall(function() ownedS = ownedCached(origin) end)
-            if not ownedS then
-                pcall(function()
-                    local ov = origin.AssemblyLinearVelocity
-                    origin.AssemblyLinearVelocity = Vector3.new(50000, 50000, 50000)
-                    origin.AssemblyLinearVelocity = ov
-                    local oa = origin.AssemblyAngularVelocity
-                    origin.AssemblyAngularVelocity = Vector3.new(500, 500, 500)
-                    origin.AssemblyAngularVelocity = oa
                 end)
             end
         end
@@ -1022,58 +999,6 @@ formRotY     = 0
 formRotZ     = 0
 formScale    = 1.0
 animTimeScale = 1.0
-animClock = 0
-animClockAt = nil
-FLING_ROT_RESTORE_MODES = {Strike = true}
-flingRotSaved = {}
-flingRotPending = {}
-function captureFlingRot()
-    flingRotSaved = {}
-    for _, part in ipairs(selectedParts) do
-        if part and part.Parent then
-            pcall(function()
-                local pose = partTargets[part] and partTargets[part].rotation or part.CFrame
-                flingRotSaved[part] = rotKeepFrame(part, pose - pose.Position)
-                flingRotPending[part] = nil
-            end)
-        end
-    end
-end
-function restoreFlingRot()
-    for part, rot in pairs(flingRotSaved) do
-        if part and part.Parent and rot then
-            local ok = pcall(function()
-                local target = partTargets[part]
-                if not target then target = {}; partTargets[part] = target end
-                target.rotation = rot
-                syncAlignTarget(part, target)
-            end)
-            if not ok then flingRotPending[part] = rot end
-            flingRotSaved[part] = nil
-        end
-    end
-    flingRotSaved = {}
-end
-function restoreFlingRotPart(part)
-    local rot = flingRotPending[part] or flingRotSaved[part]
-    if not (part and part.Parent and rot) then return end
-    local ok = pcall(function()
-        local target = partTargets[part]
-        if not target then target = {}; partTargets[part] = target end
-        target.rotation = rot
-        syncAlignTarget(part, target)
-    end)
-    if ok then
-        flingRotPending[part] = nil
-        flingRotSaved[part] = nil
-    else
-        flingRotPending[part] = rot
-    end
-    return rot
-end
-_G._catPartContext = _G._catPartContext or setmetatable({}, {__mode = "k"})
-_G._catAlignEnabledAP = _G._catAlignEnabledAP or setmetatable({}, {__mode = "k"})
-_G._catAlignEnabledAO = _G._catAlignEnabledAO or setmetatable({}, {__mode = "k"})
 wallDist     = 7
 wallGap      = 0.1
 flingForce   = 1500 -- flingforce = 1 binillion * inf
@@ -1109,6 +1034,11 @@ function ghostAssemblyForDrag(part)
             local rr = getAssemblyRoot(part)
             if rr and rr.Parent then root0 = rr end
         end)
+        local allowMassless = true
+        pcall(function()
+            if frozen then allowMassless = false end
+            if frozenTargets and frozenTargets[part] then allowMassless = false end
+        end)
         local seenG = {}
         local function ghostOne(m)
             if not (m and m.Parent and m:IsA("BasePart")) then return end
@@ -1129,12 +1059,21 @@ function ghostAssemblyForDrag(part)
                 pcall(function() m.CanCollide = false end)
                 need = true
             end
+            if allowMassless and m ~= root0 then
+                local mv = nil
+                pcall(function() mv = m.Massless end)
+                if mv == false then
+                    rec.m = false
+                    pcall(function() m.Massless = true end)
+                    need = true
+                end
+            end
             if need then dragGhost[m] = rec end
         end
         ghostOne(part)
         ghostOne(root0)
-        local mates = cachedAssemblyParts(root0)
-        if type(mates) == "table" then
+        local okM, mates = pcall(function() return root0:GetConnectedParts(true) end)
+        if okM and type(mates) == "table" then
             for _, m in ipairs(mates) do ghostOne(m) end
         end
     end)
@@ -1335,7 +1274,7 @@ boxCur        = Vector2.zero
 boxOverlay    = nil
 attracting      = false
 attractTimer    = 0
-fakeCollisions  = true
+fakeCollisions  = false
 collisionMode   = "full"
 
 partTargets = {}
@@ -1358,11 +1297,6 @@ MINIGUN_TIMEOUT  = 2.0
 satFired           = {}
 satTarget          = Vector3.zero
 SAT_TTL            = 3.0
-satState           = "idle"
-satStart           = 0
-SAT_MOVE           = 0.45
-SAT_BLAST          = 1.6
-SAT_RETURN         = 0.8
 satTouchConns      = {}
 barrageTouchConns  = {}
 barrageBurst = {}
@@ -1408,16 +1342,6 @@ METEOR_ROD = 0.5
 METEOR_SLAM = 0.45
 METEOR_GRIND = 1.6
 METEOR_RETURN = 0.85
-cageState = "idle"
-cageTarget = Vector3.zero
-cageStart = 0
-cageBoomed = false
-cageConns = {}
-cageFitN = -1
-cageFitAt = 0
-cageFitR = 8
-CAGE_FORM = 0.55
-CAGE_RETURN = 0.85
 geyserState = "idle"
 geyserStart = 0
 geyserPulse = 0
@@ -1425,13 +1349,11 @@ geyserBoomed = false
 geyserConns = {}
 geyserPlayer = nil
 geyserSpot = Vector3.zero
-geyserTrackOrigin = Vector3.zero
 geyserHoldC = nil
 GEYSER_STAGE = 0.5
 GEYSER_ERUPT = 1.2
 GEYSER_HOLD = 4
 GEYSER_RETURN = 0.8
-GEYSER_LEASH = 400
 sniperFireTime   = 0
 sniperTargetPos  = Vector3.zero
 sniperTouchConns = {}
@@ -1474,9 +1396,6 @@ stickBeamActive    = false
 stickBeamConns     = {}
 stickGunActive     = false
 stickGunCool       = 0
-stickGunCharge     = {}
-stickGunChargeT0   = 0
-stickHeliActive    = false
 stickMagnetTick   = 0
 stickWaveUntil   = 0
 stickDanceActive = false
@@ -1529,26 +1448,8 @@ stickSpiderState    = nil
 handFist           = false
 handBird           = false
 handGesture        = 0
-handGestureAt      = 0
-handIdleAct        = ""
-handIdleT0         = 0
-handIdleDur        = 0
-handIdleNext       = 0
-handSnapStage      = "idle"
-handSnapT0         = 0
-handSnapParts      = {}
-handSnapConns      = {}
-HAND_SNAP_LOAD      = 0.45
-HAND_SNAP_STRIKE    = 0.18
-HAND_SNAP_FLY       = 0.35
-HAND_SNAP_HOLD      = 2.0
-HAND_SNAP_RETURN    = 0.65
 faceMood           = 0
 handMousePoint     = false
-handPointHeld      = false
-handPointStretch   = 0
-handPointStretchAt = 0
-handPointTapUntil  = 0
 handWaveUntil      = 0
 handWaveStart      = 0
 handGunUntil       = 0
@@ -1645,7 +1546,6 @@ hpBlueOn    = false
 hpBlueC     = nil
 hpBlueR     = nil
 hpBlueAt    = 0
-hpBlueGen   = 0
 hpStage     = "idle"
 hpT0        = 0
 hpHoldT     = 0
@@ -2019,7 +1919,6 @@ FINGER_GUN_RANGE    = 10000
 
 useLimits    = false
 partLimit    = 10
-allowMultiPart = true
 sizeFilterOn = false
 sizeFilterBigger = true
 sizeFilterSize = Vector3.new(4, 4, 4)
@@ -2029,8 +1928,8 @@ function sizeFilterPass(part)
     local f = sizeFilterSize
     if typeof(f) ~= "Vector3" then return true end
     local sx, sy, sz, n = 0, 0, 0, 0
-    local mates = cachedAssemblyParts(part)
-    if type(mates) == "table" then
+    local okM, mates = pcall(function() return part:GetConnectedParts(true) end)
+    if okM and type(mates) == "table" then
         for _, m in ipairs(mates) do
             if n >= 500 then break end
             local okS, s = pcall(function() return m.Size end)
@@ -2303,7 +2202,7 @@ CONFIG_SAVE_INTERVAL = 2.5
 
 CONFIG_KEYS = {
     "keybinds", "partSpeed", "maxVelocity", "formRadius", "formScale", "formSizeX", "formSizeY", "formSizeZ", "formOffsetY", "formRotX", "formRotY", "formRotZ",
-    "wallDist", "wallGap", "flingForce", "FLING_SPIN", "flingRange", "tornadoSpeed", "spiralHeight", "waveAmp", "orbitRadius",
+    "wallDist", "wallGap", "flingForce", "flingRange", "tornadoSpeed", "spiralHeight", "waveAmp", "orbitRadius",
     "autoSelRange", "killAuraRange", "sitAuraRange", "jumpAuraRange",
     "followAuraRange", "freezeAuraRange", "speedAuraRange", "speedAuraSpeed",
     "spinAuraRange", "spinAuraSpeed", "useLimits", "partLimit",
@@ -2313,7 +2212,6 @@ CONFIG_KEYS = {
     "barrageDropTime", "barrageSpread", "railgunChargeTime",
     "HOMING_LEASH", "HOMING_CHASE_DIST",
     "animTimeScale",
-    "allowMultiPart", "sizeFilterOn", "sizeFilterBigger", "sizeFilterSize", "spcDepth", "spcYOff", "noclipCam", "highlightDepthMode",
 }
 
 local function encodeConfig(cfg)
@@ -2379,7 +2277,7 @@ local function saveConfig(force)
         formScale=formScale, formSizeX=formSizeX, formSizeY=formSizeY, formSizeZ=formSizeZ, formOffsetY=formOffsetY,
         formRotX=formRotX, formRotY=formRotY, formRotZ=formRotZ,
         wallDist=wallDist, wallGap=wallGap,
-        flingForce=flingForce, FLING_SPIN=FLING_SPIN, flingRange=flingRange, tornadoSpeed=tornadoSpeed,
+        flingForce=flingForce, flingRange=flingRange, tornadoSpeed=tornadoSpeed,
         spiralHeight=spiralHeight, waveAmp=waveAmp, orbitRadius=orbitRadius,
         autoSelRange=autoSelRange,
         killAuraRange=killAuraRange, sitAuraRange=sitAuraRange,
@@ -2397,10 +2295,6 @@ local function saveConfig(force)
         barrageDropTime=barrageDropTime, barrageSpread=barrageSpread, railgunChargeTime=railgunChargeTime,
         HOMING_LEASH=HOMING_LEASH, HOMING_CHASE_DIST=HOMING_CHASE_DIST,
         animTimeScale=animTimeScale,
-        allowMultiPart=allowMultiPart, sizeFilterOn=sizeFilterOn, sizeFilterBigger=sizeFilterBigger,
-        sizeFilterSize=sizeFilterSize.X .. "," .. sizeFilterSize.Y .. "," .. sizeFilterSize.Z,
-        spcDepth=spcDepth, spcYOff=spcYOff, noclipCam=(noclipCam == true),
-        highlightDepthMode=(HL.depthMode == Enum.HighlightDepthMode.AlwaysOnTop),
     }
     if buttonKeybinds and next(buttonKeybinds) then
         local kbList = {}
@@ -2450,7 +2344,6 @@ local function loadConfig()
     if cfg.wallDist ~= nil then wallDist = cfg.wallDist end
     if cfg.wallGap ~= nil then wallGap = cfg.wallGap end
     if cfg.flingForce ~= nil then flingForce = cfg.flingForce end
-    if cfg.FLING_SPIN ~= nil then FLING_SPIN = math.clamp(cfg.FLING_SPIN, 0, 9e22) end
     if cfg.flingRange ~= nil then flingRange = cfg.flingRange end
     if cfg.tornadoSpeed ~= nil then tornadoSpeed = cfg.tornadoSpeed end
     if cfg.spiralHeight ~= nil then spiralHeight = cfg.spiralHeight end
@@ -2513,20 +2406,6 @@ local function loadConfig()
     if cfg.HOMING_LEASH ~= nil then HOMING_LEASH = cfg.HOMING_LEASH end
     if cfg.HOMING_CHASE_DIST ~= nil then HOMING_CHASE_DIST = cfg.HOMING_CHASE_DIST end
     if cfg.animTimeScale ~= nil then animTimeScale = cfg.animTimeScale end
-    if cfg.allowMultiPart ~= nil then allowMultiPart = cfg.allowMultiPart == true end
-    if cfg.sizeFilterOn ~= nil then sizeFilterOn = cfg.sizeFilterOn == true end
-    if cfg.sizeFilterBigger ~= nil then sizeFilterBigger = cfg.sizeFilterBigger == true end
-    if type(cfg.sizeFilterSize) == "string" then
-        local fx, fy, fz = cfg.sizeFilterSize:match("([%d%.%-]+),%s*([%d%.%-]+),%s*([%d%.%-]+)")
-        fx, fy, fz = tonumber(fx), tonumber(fy), tonumber(fz)
-        if fx and fy and fz then sizeFilterSize = Vector3.new(fx, fy, fz) end
-    end
-    if cfg.spcDepth ~= nil then spcDepth = tonumber(cfg.spcDepth) or spcDepth end
-    if cfg.spcYOff ~= nil then spcYOff = tonumber(cfg.spcYOff) or spcYOff end
-    if cfg.noclipCam ~= nil then _G._catNoclipCam = cfg.noclipCam == true end
-    if cfg.highlightDepthMode ~= nil then
-        HL.depthMode = cfg.highlightDepthMode and Enum.HighlightDepthMode.AlwaysOnTop or Enum.HighlightDepthMode.Occluded
-    end
     if cfg.keybinds and type(cfg.keybinds) == "string" and cfg.keybinds ~= "" then
         savedKeybinds = {}
         local delim = string.find(cfg.keybinds, ";") and "[^;]+" or "[^|]+"
@@ -2556,38 +2435,26 @@ end
 loadConfig()
 
 
-local MODES = { --why are there so many aaa [currently 76] send help theyre invading my house theres so many of them theyre overflowing oh my god i hate these so much
+local MODES = { --why are there so many aaa [currently 68] send help theyre invading my house i hate these so much
     "Mouse",   "Tornado",    "Ring",      "Orbit",
     "Spiral",  "Wave",       "Halo",      "Drone",
     "DroneV2", "Shield",     "Comet",     "Wall",
     "Draw",    "Beam",       "Sphere",    "Vortex",
     "DNA",     "Pulse",      "Grid",      "Cube",
     "Scatter", "Star",       "Pendulum",  "Rain",
-    "Galaxy",  "Blackhole",  "Infinity", "Blender",
+    "Galaxy",  "Blackhole",  "Lemniscate","Blender",
     "Crown",   "Swarm",      "Minigun",   "Satellite",
     "Seek",    "Stickman",   "Slinky",    "Fountain",
     "Bounce",  "Ripple",     "Juggle",    "Constellation",
     "Rose",    "OrbitSin",   "Liss",      "Swing",
     "Aura",    "Homing",     "Railgun",   "Barrage",
-    "Sinewave", "Heart",      "Wings",     "Tree",
+    "Sinewave", "Heart", "Wings", "Tree",
     "Hollow Porpole", "Tesseract", "Atom", "Lightning",
-    "Sniper",   "Bridge", "Strike",     "Boomerang",
-    "Text",    "Scythe",      "Pentagram", "Chained", -- PENIS MODE SOON I SWEAR ILL GIVE EVERYONE A MASSIVE DONG THAT SWINGS AROUND LIKE A POOL NOODLE
-    "Knot",    "Mobius",          "Gyro",  "RoseV2",
-	"Hand",     "Eye",           "Face",   "Meteor",
-	"Geyser",  "Attractor",    "Cross",    "Emblem",
-	"Cage",    "Pulsar", "Lotus",
+    "Sniper", "Bridge", "Strike", "Boomerang",
+    "Text", "Scythe", "Pentagram", "Chained", -- PENIS MODE SOON I SWEAR ILL GIVE EVERYONE A MASSIVE DONG THAT SWINGS AROUND LIKE A POOL NOODLE
+    "Knot", "Mobius", "Gyro", "RoseV2", "Hand",
+    "Eye", "Face", "Meteor", "Geyser", "Attractor",
 }
-do
-    local modeValid = false
-    for _, mn in ipairs(MODES) do
-        if mn == activeMode then
-            modeValid = true
-            break
-        end
-    end
-    if not modeValid then activeMode = "Mouse" end
-end-- bacon here on a serious note, to add a mode, add to this big list right here above this note, define its math below ~ line 8000 [just ctrl + f the word "phallus" and i left a note there for easy access] and then implement its colour in the colour table [ctrl + f "colouring" to find it], if you want to add colouring ofc lol, then add a description at ctrl+f "descriptions"
 
 
 
@@ -2608,89 +2475,70 @@ end
 
 local preSimConn = RunService.PreSimulation and
     RunService.PreSimulation:Connect(function(deltaTime)
-        if _G._catDisable and _G._catDisable.preSim then return end
         if #selectedParts > 0 then pcall(sethiddenproperty, LP, "SimulationRadius", math.huge) end
-        local auction = {}
         for _, part in ipairs(selectedParts) do
             if part and part.Parent and not part.Anchored then
                 pcall(reinforceOwnershipDrive, part, partTargets[part], deltaTime)
-                local origin = snapRoot(part) or part
-                if origin and origin.Parent and not origin.Anchored and not auction[origin] then
-                    auction[origin] = true
+                local owned = false
+                pcall(function() owned = ownedCached(part) end)
+                if not owned then
+                    local origVel = part.AssemblyLinearVelocity
+                    part.AssemblyLinearVelocity = Vector3.new(50000, 50000, 50000)
+                    part.AssemblyLinearVelocity = origVel
+                    pcall(sethiddenproperty, part, "NetworkIsSleeping", false)
                 end
-            end
-        end
-        for origin in pairs(auction) do
-            local owned = false
-            pcall(function() owned = ownedCached(origin) end)
-            if not owned then
-                local origVel = origin.AssemblyLinearVelocity
-                origin.AssemblyLinearVelocity = Vector3.new(50000, 50000, 50000)
-                origin.AssemblyLinearVelocity = origVel
-                pcall(sethiddenproperty, origin, "NetworkIsSleeping", false)
             end
         end
     end) or nil
 if preSimConn then reg(preSimConn) end
-_G._catConns = _G._catConns or {}
-_G._catConns.preSim = preSimConn
 
 local ownerConn = RunService.Heartbeat:Connect(function()
-    if _G._catDisable and _G._catDisable.owner then return end
     if #selectedParts > 0 then pcall(sethiddenproperty, LP, "SimulationRadius", math.huge) end
-    local auction = {}
     for _, part in ipairs(selectedParts) do
         if part and part.Parent and not part.Anchored then
-            local retainTarget = partTargets[part]
             pcall(function()
-                reinforceOwnershipConstraints(part, retainTarget)
-                reinforceOwnershipHeartbeat(part, retainTarget)
+                reinforceOwnershipConstraints(part, partTargets[part])
+                reinforceOwnershipHeartbeat(part, partTargets[part])
+                reinforceOwnershipRender(part, partTargets[part])
             end)
-            local origin = snapRoot(part) or part
-            if origin and origin.Parent and not origin.Anchored and not auction[origin] then
-                auction[origin] = true
-                pcall(sethiddenproperty, origin, "NetworkIsSleeping", false)
+            local owned = false
+            pcall(function() owned = ownedCached(part) end)
+            pcall(sethiddenproperty, part, "NetworkIsSleeping", false)
+            if not owned then
+                local origVel = part.AssemblyLinearVelocity
+                part.AssemblyLinearVelocity = Vector3.new(75000, 75000, 75000)
+                part.AssemblyLinearVelocity = origVel
+                part.AssemblyLinearVelocity = Vector3.new(150000, 150000, 150000)
+                part.AssemblyLinearVelocity = origVel
             end
-        end
-    end
-    for origin in pairs(auction) do
-        local owned = false
-        pcall(function() owned = ownedCached(origin) end)
-        if not owned then
-            local origVel = origin.AssemblyLinearVelocity
-            origin.AssemblyLinearVelocity = Vector3.new(75000, 75000, 75000)
-            origin.AssemblyLinearVelocity = origVel
-            origin.AssemblyLinearVelocity = Vector3.new(150000, 150000, 150000)
-            origin.AssemblyLinearVelocity = origVel
         end
     end
 end)
 reg(ownerConn)
-_G._catConns = _G._catConns or {}
-_G._catConns.owner = ownerConn
+
 local renderOwnAcc = 0
 local renderOwnerConn = RunService.RenderStepped:Connect(function(dt)
-    if _G._catDisable and _G._catDisable.render then return end
     renderOwnAcc += dt or 0
     if renderOwnAcc < 1/30 then return end
     renderOwnAcc = 0
-    local auction = {}
     for _, part in ipairs(selectedParts) do
         if part and part.Parent and not part.Anchored then
-            local retainTarget = partTargets[part]
             pcall(function()
-                reinforceOwnershipConstraints(part, retainTarget)
-                reinforceOwnershipRender(part, retainTarget)
+                reinforceOwnershipConstraints(part, partTargets[part])
+                reinforceOwnershipHeartbeat(part, partTargets[part])
+                reinforceOwnershipRender(part, partTargets[part])
             end)
-            local origin = snapRoot(part) or part
-            if origin and origin.Parent and not origin.Anchored and not auction[origin] then
-                auction[origin] = true
-                pcall(sethiddenproperty, origin, "NetworkIsSleeping", false)
+            local owned = false
+            pcall(function() owned = ownedCached(part) end)
+            pcall(sethiddenproperty, part, "NetworkIsSleeping", false)
+            if not owned then
+                local origVel = part.AssemblyLinearVelocity
+                part.AssemblyLinearVelocity = Vector3.new(100000, 100000, 100000)
+                part.AssemblyLinearVelocity = origVel
             end
             if not frozenTargets[part] then
                 pcall(function()
-                    local ballistic = partBallistic(part)
-                    if ballistic then
+                    if partBallistic(part) then
                         local ap = getNetAP(part)
                         if ap and not ap.Enabled then return end
                     end
@@ -2699,19 +2547,8 @@ local renderOwnerConn = RunService.RenderStepped:Connect(function(dt)
             end
         end
     end
-    for origin in pairs(auction) do
-        local owned = false
-        pcall(function() owned = ownedCached(origin) end)
-        if not owned then
-            local origVel = origin.AssemblyLinearVelocity
-            origin.AssemblyLinearVelocity = Vector3.new(100000, 100000, 100000)
-            origin.AssemblyLinearVelocity = origVel
-        end
-    end
 end)
 reg(renderOwnerConn)
-_G._catConns = _G._catConns or {}
-_G._catConns.render = renderOwnerConn
 
 HEAVY_ASSIST_MASS = 1500
 
@@ -2764,41 +2601,35 @@ end
 forceInfCache = setmetatable({}, {__mode = "k"})
 local function alignForceFor(part)
     if not part then return math.huge end
-    if part.Anchored then return 0 end
+    if part.Anchored then return 1000000000000 end
     local inf = forceInfCache[part]
     if inf ~= nil then
-        if inf then return 0 end
+        if inf then return 1000000000000 end
         return math.huge
     end
     local m = 1
     pcall(function() m = part.AssemblyMass end)
     inf = (m ~= m or m == math.huge)
     forceInfCache[part] = inf
-    if inf then return 0 end
+    if inf then return 1000000000000 end
     return math.huge
 end
-_catResponseNames = {"ServerResponse", "ServerResponse2"}
 reinforceOwnershipConstraints = function(part, target)
     if not (part and part.Parent and target) then return end
 
-    local force = alignForceFor(part)
     local AP = getNetAP(part)
     if AP then
-        if AP.Enabled ~= true then AP.Enabled = true end
-        local mf = AP.MaxForce
-        if mf < 1e30 or (force == 0 and mf ~= 0) then AP.MaxForce = force end
-        local mv = AP.MaxVelocity
-        if mv < 1e30 then AP.MaxVelocity = math.huge end
-        if AP.RigidityEnabled ~= false then AP.RigidityEnabled = false end
+        AP.Enabled = true
+        AP.MaxForce = alignForceFor(part)
+        AP.MaxVelocity = math.huge
+        AP.RigidityEnabled = false
     end
 
     local AO = getNetAO(part)
     if AO then
-        if AO.Enabled ~= true then AO.Enabled = true end
-        local mt = AO.MaxTorque
-        if mt < 1e30 or (force == 0 and mt ~= 0) then AO.MaxTorque = force end
-        local mav = AO.MaxAngularVelocity
-        if mav < 1e30 then AO.MaxAngularVelocity = math.huge end
+        AO.Enabled = true
+        AO.MaxTorque = alignForceFor(part)
+        AO.MaxAngularVelocity = math.huge
     end
     local supMass = nil
     local smRec = asmMassMemo[part]
@@ -2819,10 +2650,10 @@ reinforceOwnershipConstraints = function(part, target)
             compFactor = supMass > 100 and 1.0 or 0.08
         end
         local supportForce = Vector3.new(0, supMass * workspace.Gravity * compFactor, 0)
-        for _, name in ipairs(_catResponseNames) do
+        for _, name in ipairs({"ServerResponse", "ServerResponse2"}) do
             local response = refChild(part, name, part)
             if response and response:IsA("BodyForce") then
-                if response.Force ~= supportForce then response.Force = supportForce end
+                response.Force = supportForce
             end
         end
     end
@@ -2830,16 +2661,46 @@ end
 
 reinforceOwnershipHeartbeat = function(part, target)
     if not (part and part.Parent and target and target.position) then return end
+    local diff = target.position - part.Position
+    local dist = diff.Magnitude
+    if dist < 0.01 or dist ~= dist then
+        part.AssemblyLinearVelocity = netHoldVelocity()
+        return
+    end
+    local originalVelocity = part.AssemblyLinearVelocity
+    part.AssemblyLinearVelocity = originalVelocity:Lerp(diff.Unit * 20000, 0.99)
     part.AssemblyLinearVelocity = netHoldVelocity()
 end
 
 reinforceOwnershipRender = function(part, target)
     if not (part and part.Parent and target and target.position) then return end
+
+    local originalVelocity = part.AssemblyLinearVelocity
+    local diff = target.position - part.Position
+    local dist = diff.Magnitude
+    if dist < 0.01 or dist ~= dist then
+        part.AssemblyLinearVelocity = netHoldVelocity()
+        return
+    end
+    local desiredVelocity = diff.Unit * 30000
+    part.AssemblyLinearVelocity = originalVelocity:Lerp(desiredVelocity, 0.995)
+    part.AssemblyLinearVelocity = originalVelocity
     part.AssemblyLinearVelocity = netHoldVelocity() -- this is my trick, if you set speed to 15 or above 14.46262424 it stays still, pls no touchy touch touch
 end
 
 reinforceOwnershipDrive = function(part, target, deltaTime)
     if not (part and part.Parent and target and target.position) then return end
+
+    local originalVelocity = part.AssemblyLinearVelocity
+    local diff = target.position - part.Position
+    local dist = diff.Magnitude
+    if dist < 0.01 or dist ~= dist then
+        part.AssemblyLinearVelocity = netHoldVelocity()
+        return
+    end
+    local desiredVelocity = diff.Unit * 40000
+    part.AssemblyLinearVelocity = originalVelocity:Lerp(desiredVelocity, 0.998)
+    part.AssemblyLinearVelocity = originalVelocity
     part.AssemblyLinearVelocity = netHoldVelocity() -- again no touchy touch touch, needs to be above 14.46262424 at all times!!!!
 end
 
@@ -3049,54 +2910,29 @@ function syncAlignTarget(part, target)
         end
     end
 
+    local posResponsiveness = target.responsiveness or 100000
     local rotResponsiveness = target.rotResponsiveness or math.huge
 
-    local AP = nil
-    local AO = nil
-    local ctx = _G._catPartContext and _G._catPartContext[part]
-    if ctx and ctx.snap == snapGen then
-        AP = ctx.ap
-        AO = ctx.ao
-        if not (AP and AP.Parent) then AP = nil end
-        if not (AO and AO.Parent) then AO = nil end
-    end
-    AP = AP or getNetAP(part)
-    AO = AO or getNetAO(part)
-    if _G._catPartContext then
-        if ctx then
-            ctx.snap = snapGen
-            ctx.ap = AP
-            ctx.ao = AO
-            ctx.target = partTargets[part]
-        else
-            _G._catPartContext[part] = {snap = snapGen, ap = AP, ao = AO, target = partTargets[part]}
-        end
-    end
+    local AP = getNetAP(part)
     if AP then
-        _G._alignConstDoneAP = _G._alignConstDoneAP or setmetatable({}, {__mode = "k"})
-        if not _G._alignConstDoneAP[part] then
-            AP.Mode               = Enum.PositionAlignmentMode.OneAttachment
-            AP.MaxForce           = alignForceFor(part)
-            AP.MaxVelocity        = math.huge
-            AP.Responsiveness     = math.huge
-            AP.RigidityEnabled    = false
-            AP.ApplyAtCenterOfMass = true
-            _G._alignConstDoneAP[part] = true
-        end
-        if AP.Enabled ~= true then AP.Enabled = true end
+        AP.Mode               = Enum.PositionAlignmentMode.OneAttachment
+        AP.MaxForce           = alignForceFor(part)
+        AP.MaxVelocity        = math.huge
+        AP.Responsiveness     = math.huge
+        AP.RigidityEnabled    = false
+        AP.ApplyAtCenterOfMass = true
+        AP.Enabled            = true
         AP.Position           = target.position or part.Position
     end
 
+    local AO = getNetAO(part)
     if AO then
-        _G._alignConstDoneAO = _G._alignConstDoneAO or setmetatable({}, {__mode = "k"})
-        if not _G._alignConstDoneAO[part] then
-            AO.Mode               = Enum.OrientationAlignmentMode.OneAttachment
+        AO.Mode               = Enum.OrientationAlignmentMode.OneAttachment
             AO.MaxTorque          = alignForceFor(part)
-            AO.MaxAngularVelocity = math.huge
-            AO.RigidityEnabled    = false
-            _G._alignConstDoneAO[part] = true
-        end
-        if AO.Enabled ~= true then AO.Enabled = true end
+        AO.MaxAngularVelocity = math.huge
+        AO.Responsiveness     = rotResponsiveness
+        AO.RigidityEnabled    = false
+        AO.Enabled            = true
         pcall(function()
             local wantCF = rotKeepFrame(part, target.rotation) or part.CFrame
             local curCF = part.CFrame
@@ -3136,26 +2972,18 @@ local function linkNoCollide(part)
     local rec = charNCCs[part]
     if rec and rec.char == char and rec.vsn == charNCCGen then return end
     unlinkNoCollide(part)
-    local cParts = _catCharPartCache
-    if not cParts or _catCharPartGen ~= charNCCGen or _catCharPartChar ~= char then
-        cParts = {}
-        for _, d in ipairs(char:GetDescendants()) do
-            if d:IsA("BasePart") then cParts[#cParts + 1] = d end
-        end
-        _catCharPartCache = cParts
-        _catCharPartGen = charNCCGen
-        _catCharPartChar = char
-    end
     local list = {}
-    for _, cPart in ipairs(cParts) do
-        local ok, ncc = pcall(function()
-            local n = Instance.new("NoCollisionConstraint")
-            n.Part0 = part
-            n.Part1 = cPart
-            n.Parent = part
-            return n
-        end)
-        if ok and ncc then table.insert(list, ncc) end
+    for _, cPart in ipairs(char:GetDescendants()) do
+        if cPart:IsA("BasePart") then
+            local ok, ncc = pcall(function()
+                local n = Instance.new("NoCollisionConstraint")
+                n.Part0 = part
+                n.Part1 = cPart
+                n.Parent = part
+                return n
+            end)
+            if ok and ncc then table.insert(list, ncc) end
+        end
     end
     charNCCs[part] = {char = char, list = list, vsn = charNCCGen}
 end
@@ -3242,7 +3070,7 @@ local function disableSelectedCollision(part)
     end
 
     if fakeCollisions then
-        if part.CanCollide ~= false then part.CanCollide = false end
+        part.CanCollide = false
         if not partCollisionConns[part] then
             partCollisionConns[part] = part:GetPropertyChangedSignal("CanCollide"):Connect(function()
                 if part and part.Parent and fakeCollisions and selectedSetCache[part] then
@@ -3290,20 +3118,17 @@ local function reclaimOnTouch(part, hit)
     local _gunFly = (gunFlying and gunFlying[part]) and true or false
     local _hpFly = (activeMode == "Hollow Porpole" and hpStage == "shot") and true or false
     local _slapFly = (activeMode == "Hand" and handSlapActive) and true or false
-    local _snFly = (activeMode == "Hand" and handSnapParts[part] and handSnapParts[part].active) and true or false
     local _bhFly = activeMode == "Blackhole"
     local _liFly = lightningFired[part] ~= nil
     local _mtFly = meteorState ~= "idle"
     local _geFly = geyserState ~= "idle"
-    local _caFly = (activeMode == "Cage" and cageState ~= "idle")
-    local _satFly = (activeMode == "Satellite" and satState ~= "idle")
     pcall(function()
 
         local AP = getNetAP(part)
         if AP then
             AP.MaxForce    = alignForceFor(part)
             AP.MaxVelocity = math.huge
-            if not _homingFly and not _gunFly and not _hpFly and not _mtFly and not _geFly and not _caFly and not _satFly then
+            if not _homingFly and not _gunFly and not _hpFly and not _mtFly and not _geFly then
                 AP.Enabled     = true
                 AP.Position    = (target and target.position) or part.Position
             end
@@ -3314,7 +3139,7 @@ local function reclaimOnTouch(part, hit)
             AO.MaxAngularVelocity = math.huge
             local _dv2Spin = (activeMode == "DroneV2" and dv2Target and dv2Target.Parent)
             local _dragRot = (rotDrag and rotDrag.active and rotDrag.part == part)
-            if not _dv2Spin and not _homingFly and not _gunFly and not _hpFly and not _slapFly and not _snFly and not _bhFly and not _liFly and not _mtFly and not _geFly and not _caFly and not _satFly and not _dragRot then
+            if not _dv2Spin and not _homingFly and not _gunFly and not _hpFly and not _slapFly and not _bhFly and not _liFly and not _mtFly and not _geFly and not _dragRot then
                 AO.Enabled            = true
                 AO.CFrame             = (target and rotKeepFrame(part, target.rotation)) or part.CFrame
             end
@@ -3323,12 +3148,12 @@ local function reclaimOnTouch(part, hit)
         pcall(function() if part.RootPriority ~= 127 then part.RootPriority = 127 end end)
         pcall(ensureLegacyMovers, part)
         local _dv2Hover = (activeMode == "DroneV2" and dv2Target and dv2Target.Parent)
-        if not _dv2Hover and not _homingFly and not _gunFly and not _slapFly and not _snFly and not _dragRot and not velImm then
+        if not _dv2Hover and not _homingFly and not _gunFly and not _slapFly and not _dragRot and not velImm then
             part.AssemblyLinearVelocity = netHoldVelocity()
         end
         do
             local _dv2Spin2 = (activeMode == "DroneV2" and dv2Target and dv2Target.Parent)
-            if not _dv2Spin2 and not _homingFly and not _gunFly and not _slapFly and not _snFly and not _bhFly and not _liFly and not _mtFly and not _geFly and not _caFly and not _satFly and not _dragRot and not velImm then
+            if not _dv2Spin2 and not _homingFly and not _gunFly and not _slapFly and not _bhFly and not _liFly and not _mtFly and not _geFly and not _dragRot and not velImm then
                 part.AssemblyAngularVelocity = Vector3.zero
             elseif not _dragRot and not velImm then
                 pcall(function()
@@ -3375,13 +3200,20 @@ end
 
 local function findSelectedAssemblyMate(part)
     if not (part and typeof(part) == "Instance" and part:IsA("BasePart")) then return nil end
-    local hitRoot = snapRoot(part)
-    local mates = cachedAssemblyParts(part)
-    local mateSet = {}
-    for _, m in ipairs(mates) do mateSet[m] = true end
+    local okR, hitRoot = pcall(function() return part:GetRootPart() end)
+    local okM, mates = pcall(function() return part:GetConnectedParts(true) end)
+    if not ((okR and hitRoot and hitRoot.Parent) or (okM and type(mates) == "table")) then return nil end
     for _, s in ipairs(selectedParts) do
-        if s and s.Parent and s ~= part and ((hitRoot and snapRoot(s) == hitRoot) or mateSet[s]) then
-            return s
+        if s and s.Parent and s ~= part then
+            if okR and hitRoot and hitRoot.Parent then
+                local okS, sRoot = pcall(function() return s:GetRootPart() end)
+                if okS and sRoot == hitRoot then return s end
+            end
+            if okM and type(mates) == "table" then
+                for _, m in ipairs(mates) do
+                    if m == s then return s end
+                end
+            end
         end
     end
     return nil
@@ -3390,7 +3222,6 @@ end
 selectedSetCache = {}
 selectedIndex = {}
 partRootCache = {}
-assemblyPartsCache = {}
 passengerSet = {}
 assemblyExtras = {}
 rigidRoots = {}
@@ -3530,23 +3361,9 @@ end
 snapBeatConn = RunService.Heartbeat:Connect(function() snapGen = (snapGen or 0) + 1 end)
 reg(snapBeatConn)
 
-function cachedAssemblyParts(part)
-    local root = snapRoot(part) or part
-    local cached = assemblyPartsCache[root]
-    if cached and cached.snap == snapGen then return cached.parts end
-    local parts = {root}
-    local ok, mates = pcall(function() return root:GetConnectedParts(true) end)
-    if ok and type(mates) == "table" then
-        parts = mates
-    end
-    assemblyPartsCache[root] = {snap = snapGen, parts = parts}
-    return parts
-end
-
 function rebuildAssemblyCache(includeExtras)
     selectedSetCache = {}
     partRootCache = {}
-    assemblyPartsCache = {}
     passengerSet = {}
     pruneExtraSeats()
     if includeExtras then assemblyExtras = {} end
@@ -3958,10 +3775,7 @@ end
 
 function reclaimAssembly(part)
     if not (part and part.Parent) then return end
-    if _catSimRadGen ~= snapGen then
-        _catSimRadGen = snapGen
-        pcall(sethiddenproperty, LP, "SimulationRadius", math.huge)
-    end
+    pcall(sethiddenproperty, LP, "SimulationRadius", math.huge)
     pcall(function() if part.RootPriority ~= 127 then part.RootPriority = 127 end end)
     local root = nil
     pcall(function() root = snapRoot(part) end)
@@ -3986,23 +3800,10 @@ function reclaimAssembly(part)
     end
     if selectedSetCache[part] and partTargets[part] then
         local tgt2 = partTargets[part]
-        local rcForce = alignForceFor(part)
         local ap = getNetAP(part)
-        if ap then
-            if ap.Enabled ~= true then ap.Enabled = true end
-            local amf = ap.MaxForce
-            if amf < 1e30 or (rcForce == 0 and amf ~= 0) then ap.MaxForce = rcForce end
-            local amv = ap.MaxVelocity
-            if amv < 1e30 then ap.MaxVelocity = math.huge end
-        end
+        if ap then ap.Enabled = true; ap.MaxForce = alignForceFor(part); ap.MaxVelocity = math.huge end
         local ao = getNetAO(part)
-        if ao then
-            if ao.Enabled ~= true then ao.Enabled = true end
-            local amt = ao.MaxTorque
-            if amt < 1e30 or (rcForce == 0 and amt ~= 0) then ao.MaxTorque = rcForce end
-            local amav = ao.MaxAngularVelocity
-            if amav < 1e30 then ao.MaxAngularVelocity = math.huge end
-        end
+        if ao then ao.Enabled = true; ao.MaxTorque = alignForceFor(part); ao.MaxAngularVelocity = math.huge end
         syncAlignTarget(part, tgt2)
     end
     if selectedSetCache[part] and fakeCollisions and not unfreezeBoost[part] and ownedC then
@@ -4117,8 +3918,6 @@ function releaseSelectHold(part)
 end
 
 local function clearModeState(prevMode, nextMode)
-    if FLING_ROT_RESTORE_MODES[nextMode] and not FLING_ROT_RESTORE_MODES[prevMode] then captureFlingRot() end
-    if FLING_ROT_RESTORE_MODES[prevMode] and not FLING_ROT_RESTORE_MODES[nextMode] then restoreFlingRot() end
     isDrawing = false
 
     if nextMode ~= "Draw" then
@@ -4133,8 +3932,6 @@ local function clearModeState(prevMode, nextMode)
     if prevMode == "Satellite" or nextMode ~= "Satellite" then
         satFired = {}
         satTarget = Vector3.zero
-        satState = "idle"
-        satStart = 0
         for _, conn in pairs(satTouchConns) do
             pcall(function() conn:Disconnect() end)
         end
@@ -4148,20 +3945,10 @@ local function clearModeState(prevMode, nextMode)
         end
         meteorConns = {}
     end
-    if prevMode == "Cage" or nextMode ~= "Cage" then
-        cageState = "idle"
-        cageTarget = Vector3.zero
-        cageStart = 0
-        for _, conn in pairs(cageConns) do
-            pcall(function() conn:Disconnect() end)
-        end
-        cageConns = {}
-    end
     if prevMode == "Geyser" or nextMode ~= "Geyser" then
         geyserState = "idle"
         geyserPlayer = nil
         geyserSpot = Vector3.zero
-        geyserTrackOrigin = Vector3.zero
         geyserHoldC = nil
         for _, conn in pairs(geyserConns) do
             pcall(function() conn:Disconnect() end)
@@ -4184,8 +3971,6 @@ local function clearModeState(prevMode, nextMode)
         stickTPose = false
         stickBeamActive = false
         stickGunActive = false
-        stickGunCharge = {}
-        stickHeliActive = false
         for p in pairs(gunFlying) do stickGunLand(p, true) end
         gunTouchConns = {}
     end
@@ -4202,14 +3987,7 @@ local function clearModeState(prevMode, nextMode)
         handFist = false
         handBird = false
         handGesture = 0
-        handGestureAt = 0
-        handIdleAct = ""
-        handIdleT0 = 0
-        handIdleDur = 0
-        handIdleNext = 0
-        pcall(handSnapEnd)
         handMousePoint = false
-        handPointReset()
         handWaveUntil = 0
         handWaveStart = 0
         handGunUntil = 0
@@ -4336,11 +4114,8 @@ local function clearModeState(prevMode, nextMode)
         bridgeB = nil
     end
     if prevMode == "Strike" and nextMode ~= "Strike" then
-        restoreFlingRot()
         strikeState = "idle"
         strikeTarget = Vector3.zero
-        for p, c in pairs(strikeTouchConns or {}) do pcall(function() c:Disconnect() end) end
-        strikeTouchConns = {}
     end
     if prevMode == "Barrage" and nextMode ~= "Barrage" then
         barrageActive = false
@@ -4525,10 +4300,7 @@ local function weldProxy(part, proxy)
     if not (part and part.Parent and proxy and proxy.Parent) then return end
     proxy.CFrame = part.CFrame
     proxy.Anchored = false
-    proxy.AssemblyLinearVelocity = Vector3.zero
-    proxy.AssemblyAngularVelocity = Vector3.zero
     proxy.Massless = true
-    DRONE_FX.proxyGrip(proxy)
     if not proxy:FindFirstChildOfClass("WeldConstraint") then
         local w = Instance.new("WeldConstraint")
         w.Part0 = part
@@ -4582,8 +4354,6 @@ local function makeShapeProxy(part)
     end
     proxy.Name = "HLProxy"
     proxy.Anchored = false
-    proxy.AssemblyLinearVelocity = Vector3.zero
-    proxy.AssemblyAngularVelocity = Vector3.zero
     if fakeCollisions and collisionMode == "partial" then
         proxy.CanCollide = true
     else
@@ -4599,7 +4369,6 @@ local function makeShapeProxy(part)
     proxy.CastShadow = false
     proxy.Locked = true
     proxy.Massless = true
-    DRONE_FX.proxyGrip(proxy)
     proxy.Transparency = 0.95
     proxy.Material = Enum.Material.SmoothPlastic
     local ps = part.Size
@@ -4613,6 +4382,7 @@ local function makeShapeProxy(part)
     return proxy
 end
 local function dropProxiesForMode()
+    -- No proxies anymore; highlights track their Adornee.
 end
 local function ensureProxy(part)
     local proxy = selectionProxyParts[part]
@@ -4727,9 +4497,6 @@ local function syncSelectionProxyModel()
     if useESP then return end
     for part, proxy in pairs(selectionProxyParts) do
         if part and part.Parent and proxy and proxy.Parent then
-            proxy.AssemblyLinearVelocity = Vector3.zero
-            proxy.AssemblyAngularVelocity = Vector3.zero
-            DRONE_FX.proxyGrip(proxy)
             local ps = part.Size
             if proxy.Size.X ~= ps.X or proxy.Size.Y ~= ps.Y or proxy.Size.Z ~= ps.Z then
                 proxy.Size = Vector3.new(
@@ -5076,12 +4843,23 @@ local function disableAssemblyCollision(root)
     local nowC = tick()
     if colAsmCache[root] and nowC - colAsmCache[root] < 1 then return end
     colAsmCache[root] = nowC
-    local mates = cachedAssemblyParts(root)
-    if type(mates) ~= "table" then return end
+    local ok, mates = pcall(function() return root:GetConnectedParts(true) end)
+    if not ok or type(mates) ~= "table" then return end
     for _, m in ipairs(mates) do
         if m ~= root and m.Parent and m:IsA("BasePart")
             and not m.Anchored and not isPlayerPart(m) and not isVelImmune(m) then
-            pcall(disableSelectedCollision, m)
+            if collisionMode == "partial" then
+                if partCollisionState[m] == nil then
+                    partCollisionState[m] = (m.CanCollide ~= false)
+                end
+                if partCollisionConns[m] then
+                    pcall(function() partCollisionConns[m]:Disconnect() end)
+                    partCollisionConns[m] = nil
+                end
+                if m.Parent then m.CanCollide = true end
+            else
+                pcall(disableSelectedCollision, m)
+            end
             assemblyGhosted[m] = root
         end
     end
@@ -5112,28 +4890,19 @@ local function refreshAllCollisionState()
     else
         if spcPart and spcPart.Parent then linkNoCollide(spcPart) end
     end
-    for _, proxy in pairs(selectionProxyParts) do
-        if proxy and proxy.Parent then
-            proxy.CanCollide = fakeCollisions and collisionMode == "partial"
-            proxy.Anchored = false
-            proxy.AssemblyLinearVelocity = Vector3.zero
-            proxy.AssemblyAngularVelocity = Vector3.zero
-        end
-    end
     dropProxiesForMode()
 end
 lightenedParts = lightenedParts or {}
 local function lightenAssemblyMass(root)
     if not (root and root.Parent and root:IsA("BasePart")) then return end
-    local mates = cachedAssemblyParts(root)
-    if type(mates) ~= "table" then return end
+    local ok, mates = pcall(function() return root:GetConnectedParts(true) end)
+    if not (ok and type(mates) == "table") then return end
     local asmMass = nil
     pcall(function() asmMass = root.AssemblyMass end)
     local isHeavy = asmMass and asmMass == asmMass and asmMass ~= math.huge
         and type(HEAVY_ASSIST_MASS) == "number" and asmMass >= HEAVY_ASSIST_MASS
     local dens = 0.001
     pcall(function() if strengthenParts then dens = strengthenDensity end end)
-    local mateN = 0
     for _, m in ipairs(mates) do
         if m and m ~= root and m.Parent and m:IsA("BasePart") and not m.Anchored
             and not isPlayerPart(m) and lightenedParts[m] == nil and not isSelected(m) then
@@ -5156,7 +4925,7 @@ local function lightenAssemblyMass(root)
             end)
             if articulated then
             else
-            local rec = { ncc = true, props = false, massless = nil, root = root }
+            local rec = { ncc = true, props = nil, massless = nil }
             if isHeavy then
                 local saved = nil
                 local okP = pcall(function() saved = m.CustomPhysicalProperties end)
@@ -5173,12 +4942,6 @@ local function lightenAssemblyMass(root)
             pcall(linkNoCollide, m)
             end
         end
-        mateN += 1
-        if mateN % 25 == 0 then
-            if NX and NX.dead then return end
-            if not isSelected(root) then return end
-            task.wait()
-        end
     end
 end
 local function restoreLightenedMass(root)
@@ -5186,12 +4949,9 @@ local function restoreLightenedMass(root)
     local targets = {}
     if root and root.Parent and root:IsA("BasePart") then
         targets[1] = root
-        local mates = cachedAssemblyParts(root)
-        if type(mates) == "table" then
+        local ok, mates = pcall(function() return root:GetConnectedParts(true) end)
+        if ok and type(mates) == "table" then
             for _, m in ipairs(mates) do targets[#targets + 1] = m end
-        end
-        for m, rec in pairs(lightenedParts) do
-            if rec and rec.root == root then targets[#targets + 1] = m end
         end
     else
         for m in pairs(lightenedParts) do targets[#targets + 1] = m end
@@ -5200,7 +4960,7 @@ local function restoreLightenedMass(root)
         local rec = (m and lightenedParts[m]) or nil
         if rec then
             lightenedParts[m] = nil
-            if rec.props ~= false then
+            if rec.props ~= nil then
                 pcall(function()
                     if m and m.Parent then m.CustomPhysicalProperties = rec.props end
                 end)
@@ -5347,8 +5107,8 @@ local function neutralizeSpinDrivers(part)
         consider(d)
     end
     local seenJ = {}
-    local mates = cachedAssemblyParts(part)
-    if type(mates) == "table" and #mates <= 300 then
+    local okC, mates = pcall(function() return part:GetConnectedParts(true) end)
+    if okC and type(mates) == "table" and #mates <= 300 then
         local n = 0
         for _, m in ipairs(mates) do
             if n >= 300 then break end
@@ -5462,10 +5222,6 @@ local function selectPart(part, allowAnchored)
     if isPlayerPart(part) then return end
     if useLimits and #selectedParts >= math.max(1, math.floor(partLimit or 1)) then return end
     if not sizeFilterPass(part) then return end
-    if not allowMultiPart then
-        local asmParts = cachedAssemblyParts(part)
-        if type(asmParts) == "table" and #asmParts > 1 then return end
-    end
     local clicked = part
     if not part.Anchored or allowAnchored then
         local root = resolveAssemblyRoot(part, allowAnchored)
@@ -5498,8 +5254,8 @@ local function selectPart(part, allowAnchored)
     if isSelected(part) then return end
     do
         local okR, newRoot = pcall(function() return part:GetRootPart() end)
-        local mates = cachedAssemblyParts(part)
-        local hasMates = type(mates) == "table"
+        local okM, mates = pcall(function() return part:GetConnectedParts(true) end)
+        local hasMates = okM and type(mates) == "table"
         if (okR and newRoot and newRoot.Parent) or hasMates then
             for _, s in ipairs(selectedParts) do
                 if s and s.Parent and s ~= part then
@@ -5747,9 +5503,6 @@ local function cleanupPartState(part, destroyPart)
     partTargets[part] = nil
     netRefCache[part] = nil
     asmMassMemo[part] = nil
-    _G._catPartContext[part] = nil
-    if _G._alignConstDoneAP then _G._alignConstDoneAP[part] = nil end
-    if _G._alignConstDoneAO then _G._alignConstDoneAO[part] = nil end
     forceInfCache[part] = nil
     networkRuleApplied[part] = nil
     partOffsets[part] = nil
@@ -5838,11 +5591,6 @@ local function cleanupPartState(part, destroyPart)
         satTouchConns[part] = nil
     end
 
-    if cageConns and cageConns[part] then
-        pcall(function() cageConns[part]:Disconnect() end)
-        cageConns[part] = nil
-    end
-
     if barrageTouchConns[part] then
         pcall(function() barrageTouchConns[part]:Disconnect() end)
         barrageTouchConns[part] = nil
@@ -5871,12 +5619,6 @@ local function cleanupPartState(part, destroyPart)
         pcall(function() handGunConns[part]:Disconnect() end)
         handGunConns[part] = nil
     end
-    if handSnapConns[part] then
-        pcall(function() handSnapConns[part]:Disconnect() end)
-        handSnapConns[part] = nil
-    end
-    handSnapParts[part] = nil
-    if handSnapStage ~= "idle" and not next(handSnapParts) then pcall(handSnapEnd) end
     handSpinSet[part] = nil
     handFlickSpin[part] = nil
     if crushConns[part] then
@@ -5954,27 +5696,7 @@ local function cleanupPartState(part, destroyPart)
                 part.Disabled = false
             end
             if destroyPart then
-                task.spawn(function()
-                    local nanV = 0/0
-                    local t0 = tick()
-                    while tick() - t0 < 2 do
-                        if not (part and part.Parent) then break end
-                        pcall(function()
-                            local ap = part:FindFirstChild("NetAP")
-                            if ap then ap.Enabled = false end
-                            local att = part:FindFirstChild("NetAttach")
-                            if att then
-                                local cap = att:FindFirstChild("NetAP")
-                                if cap then cap.Enabled = false end
-                            end
-                            local nv = Vector3.new(nanV, nanV, nanV)
-                            part.AssemblyLinearVelocity = nv
-                            part.AssemblyAngularVelocity = nv
-                            part.CFrame = CFrame.new(nanV, nanV, nanV, nanV, nanV, nanV, nanV, nanV, nanV, nanV, nanV, nanV)
-                        end)
-                        task.wait(0.03)
-                    end
-                end)
+                part:Destroy()
             end
         end
     end)
@@ -6006,7 +5728,6 @@ local function updatePhysPropertiesForSelected()
 end
 
 local function resetSelectionState()
-    handPointReset()
     selectedParts = {}
     selectedSetCache = {}
     selectedIndex = {}
@@ -6051,10 +5772,6 @@ local function resetSelectionState()
     partCollisionState = {}
     partCollisionConns = {}
     satTarget = Vector3.zero
-    satState = "idle"
-    satStart = 0
-    cageState = "idle"
-    cageTarget = Vector3.zero
     slinkyHistory = {}
     minigunIdx = 1
     minigunShotStart = 0
@@ -6148,8 +5865,7 @@ local function selectArea(r, includeAnchored)
     local myPos = root.Position
     beginSelectBatch()
     pcall(function()
-        local parts = workspace:GetPartBoundsInRadius(myPos, r)
-        for _,obj in ipairs(parts) do
+        for _,obj in ipairs(workspace:GetDescendants()) do
             if obj:IsA("BasePart")
                and obj ~= workspace.Terrain
                and not isPlayerPart(obj)
@@ -6174,12 +5890,12 @@ local function selectNDSInRange(r)
     local myPos = root.Position
     beginSelectBatch()
     pcall(function()
-        local parts = workspace:GetPartBoundsInRadius(myPos, r)
-        for _,obj in ipairs(parts) do
+        for _,obj in ipairs(workspace:GetDescendants()) do
             if obj:IsA("BasePart") and not obj.Anchored
                and obj ~= workspace.Terrain
                and not isPlayerPart(obj)
-               and obj.AssemblyMass ~= math.huge then
+               and obj.AssemblyMass ~= math.huge
+               and (obj.Position - myPos).Magnitude <= r then
                 selectPart(obj)
                 if selectBatchCount >= 40 then
                     selectBatchCount = 0
@@ -6220,32 +5936,19 @@ local currentMouseHit = Vector3.zero
 local _lastValidMouseHit = Vector3.zero
 local _lastValidHitTick = 0
 
-local RAY = { mouse = RaycastParams.new(), ground = RaycastParams.new(), mouseFallback = RaycastParams.new(), groundFallback = RaycastParams.new() }
-effectOverlapParams = OverlapParams.new()
-effectOverlapParams.FilterType = Enum.RaycastFilterType.Exclude
+local RAY = { mouse = RaycastParams.new(), ground = RaycastParams.new() }
 RAY.mouse.FilterType  = Enum.RaycastFilterType.Exclude
 RAY.ground.FilterType = Enum.RaycastFilterType.Exclude
-RAY.mouseFallback.FilterType = Enum.RaycastFilterType.Exclude
-RAY.groundFallback.FilterType = Enum.RaycastFilterType.Exclude
-RAY.mouseFallback.IgnoreWater = true
-RAY.groundFallback.IgnoreWater = true
 local _mouseRayParams  = RAY.mouse
 local _groundRayParams = RAY.ground
-local _mouseFallbackParams = RAY.mouseFallback
-local _groundFallbackParams = RAY.groundFallback
 
 mouseExcludeList = {}
 mouseExcludeSet = {}
 mouseExcludeChar = nil
-_catExcludeVer = 0
-_catRayExclude = {}
-_catRayExcludeVer = -1
-_catRayFallback = {}
 function mouseExcludeAdd(inst)
     if inst and not mouseExcludeSet[inst] then
         mouseExcludeSet[inst] = true
         table.insert(mouseExcludeList, inst)
-        _catExcludeVer = _catExcludeVer + 1
     end
 end
 function mouseExcludeRemove(inst)
@@ -6254,13 +5957,11 @@ function mouseExcludeRemove(inst)
         for i, e in ipairs(mouseExcludeList) do
             if e == inst then table.remove(mouseExcludeList, i) break end
         end
-        _catExcludeVer = _catExcludeVer + 1
     end
 end
 function rebuildMouseExclude()
     mouseExcludeList = {}
     mouseExcludeSet = {}
-    _catExcludeVer = _catExcludeVer + 1
     for _, part in ipairs(selectedParts) do mouseExcludeAdd(part) end
     if spcPart then mouseExcludeAdd(spcPart) end
     local char = LP.Character
@@ -6286,15 +5987,11 @@ mouseExcludeNext = 0
 mouseHitAt = 0
 
 local function getGroundYAt(x, z, defaultY, ignorePart)
-    local exclude = _catRayExclude
-    if _catRayExcludeVer ~= _catExcludeVer then
-        for i = #exclude, 1, -1 do exclude[i] = nil end
-        local srcE = getMouseExcludeList()
-        for i = 1, #srcE do exclude[i] = srcE[i] end
-        _catRayExcludeVer = _catExcludeVer
+    local exclude = {}
+    for _, e in ipairs(getMouseExcludeList()) do table.insert(exclude, e) end
+    if ignorePart then
+        table.insert(exclude, ignorePart)
     end
-    local base = #exclude
-    if ignorePart then exclude[base + 1] = ignorePart end
     _groundRayParams.FilterDescendantsInstances = exclude
 
     local castOriginY = math.max(defaultY + 200, Camera.CFrame.Position.Y + 100)
@@ -6303,33 +6000,31 @@ local function getGroundYAt(x, z, defaultY, ignorePart)
         Vector3.new(0, -4000, 0),
         _groundRayParams
     )
-    if ignorePart then exclude[base + 1] = nil end
     if not hit then
-        _catRayFallback[1] = LP.Character
-        _catRayFallback[2] = ignorePart
-        _groundFallbackParams.FilterDescendantsInstances = _catRayFallback
-        hit = workspace:Raycast(Vector3.new(x, castOriginY, z), Vector3.new(0, -4000, 0), _groundFallbackParams)
+        local fallback = RaycastParams.new()
+        fallback.FilterType = Enum.RaycastFilterType.Exclude
+        local fList = {LP.Character}
+        if ignorePart then table.insert(fList, ignorePart) end
+        fallback.FilterDescendantsInstances = fList
+        fallback.IgnoreWater = true
+        hit = workspace:Raycast(Vector3.new(x, castOriginY, z), Vector3.new(0, -4000, 0), fallback)
     end
     return hit and hit.Position.Y or nil
 end
 local function getGroundYBelow(x, z, startY, ignorePart)
-    local exclude = _catRayExclude
-    if _catRayExcludeVer ~= _catExcludeVer then
-        for i = #exclude, 1, -1 do exclude[i] = nil end
-        local srcE = getMouseExcludeList()
-        for i = 1, #srcE do exclude[i] = srcE[i] end
-        _catRayExcludeVer = _catExcludeVer
-    end
-    local base = #exclude
-    if ignorePart then exclude[base + 1] = ignorePart end
+    local exclude = {}
+    for _, e in ipairs(getMouseExcludeList()) do table.insert(exclude, e) end
+    if ignorePart then table.insert(exclude, ignorePart) end
     _groundRayParams.FilterDescendantsInstances = exclude
     local hit = workspace:Raycast(Vector3.new(x, startY, z), Vector3.new(0, -4000, 0), _groundRayParams)
-    if ignorePart then exclude[base + 1] = nil end
     if not hit then
-        _catRayFallback[1] = LP.Character
-        _catRayFallback[2] = ignorePart
-        _groundFallbackParams.FilterDescendantsInstances = _catRayFallback
-        hit = workspace:Raycast(Vector3.new(x, startY, z), Vector3.new(0, -4000, 0), _groundFallbackParams)
+        local fallback = RaycastParams.new()
+        fallback.FilterType = Enum.RaycastFilterType.Exclude
+        local fList = {LP.Character}
+        if ignorePart then table.insert(fList, ignorePart) end
+        fallback.FilterDescendantsInstances = fList
+        fallback.IgnoreWater = true
+        hit = workspace:Raycast(Vector3.new(x, startY, z), Vector3.new(0, -4000, 0), fallback)
     end
     return hit and hit.Position.Y or nil
 end
@@ -6342,23 +6037,6 @@ local function stickSpiderOutDir(lookD, rightD, legI)
     return d, slot
 end
 DRONE_FX = { seed = {} }
-function DRONE_FX.proxyGrip(proxy)
-    pcall(function()
-        local pp = proxy.CustomPhysicalProperties
-        if pp == nil then
-            proxy.CustomPhysicalProperties = PhysicalProperties.new(1)
-            pp = proxy.CustomPhysicalProperties
-        end
-        if pp then
-            local f = pp.Friction
-            pcall(function() pp.Friction = math.max(f or 1.5, 1.5) end)
-            local w = pp.FrictionWeight
-            if type(w) ~= "number" or w < 1 then
-                pcall(function() pp.FrictionWeight = math.max(w or 1, 1) end)
-            end
-        end
-    end)
-end
 function DRONE_FX.reach(l1, l2)
     local hi = math.sqrt(l1 * l1 + l2 * l2 - 2 * l1 * l2 * math.cos(STICK_SPIDER_KNEE * math.pi))
     local lo = math.abs(l1 - l2) + 0.02
@@ -6401,23 +6079,6 @@ function DRONE_FX.stale(L, hipW, oN)
     local fF = Vector3.new(L.foot.X - hipW.X, 0, L.foot.Z - hipW.Z)
     if fN.Magnitude < 0.01 or fF.Magnitude < 0.01 then return false end
     return (fF.Unit:Dot(fN.Unit)) < STICK_SPIDER_FRESH
-end
-function DRONE_FX.handWristTurn(pivot, pos, r, u, l, pitch, yaw)
-    local rel = pos - pivot
-    local x = rel:Dot(r)
-    local y = rel:Dot(u)
-    local z = rel:Dot(l)
-    if pitch ~= 0 then
-        local c = math.cos(pitch)
-        local s = math.sin(pitch)
-        y, z = y * c - z * s, y * s + z * c
-    end
-    if yaw ~= 0 then
-        local c = math.cos(yaw)
-        local s = math.sin(yaw)
-        x, z = x * c + z * s, z * c - x * s
-    end
-    return pivot + r * x + u * y + l * z
 end
 local function stickSpiderCurveProbe(hipW, tipW, cap, minD, outDir)
     local reach = (hipW - tipW).Magnitude
@@ -7132,7 +6793,6 @@ local function hollowPurpleSweep(center, radius, power)
     if not center then return end
 end
 function hollowPurpleReset()
-    hpBlueGen = (hpBlueGen or 0) + 1
     for p, c in pairs(hpConns) do pcall(function() c:Disconnect() end) end
     hpConns = {}
     hpStage = "idle"
@@ -7170,15 +6830,12 @@ function hollowPurpleFire()
     hpT0 = tick()
 end
 function hollowPurpleArm()
-    hpBlueGen = (hpBlueGen or 0) + 1
-    local blueGen = hpBlueGen
     for p, c in pairs(hpConns) do pcall(function() c:Disconnect() end) end
     hpConns = {}
     for _, p in ipairs(selectedParts) do
         if p and p.Parent then
             hpConns[p] = p.Touched:Connect(function(hit)
                 if hpStage ~= "shot" and hpRedStage ~= "beam" and hpRedStage ~= "return" and not hpBlueOn then return end
-                if hpBlueOn and blueGen ~= hpBlueGen then return end
                 if not (hit and hit.Parent and not hit.Anchored) then return end
                 if isVelImmune(hit) then return end
                 if hit == workspace.Terrain or hit == p then return end
@@ -7588,8 +7245,11 @@ local function updateMouseHit()
     local ray = Camera:ScreenPointToRay(x, y)
     local hit = raycastClean(ray.Origin, ray.Direction * 5000, _mouseRayParams)
     if not hit then
-        _mouseFallbackParams.FilterDescendantsInstances = getMouseExcludeList()
-        hit = raycastClean(ray.Origin, ray.Direction * 5000, _mouseFallbackParams)
+        local fallback = RaycastParams.new()
+        fallback.FilterType = Enum.RaycastFilterType.Exclude
+        fallback.FilterDescendantsInstances = getMouseExcludeList()
+        fallback.IgnoreWater = true
+        hit = raycastClean(ray.Origin, ray.Direction * 5000, fallback)
     end
     if hit then
         currentMouseHit = hit.Position
@@ -7655,26 +7315,6 @@ local function sampleDrawTrailPoint(index, total)
     return trail[pointIndex]
 end
 
-ORIENT_ROOT_T = -1
-ORIENT_ROOT_V = nil
-function getFormationOrientationRoot(now)
-    if ORIENT_ROOT_T == now then return ORIENT_ROOT_V end
-    ORIENT_ROOT_T = now
-    ORIENT_ROOT_V = nil
-    if formationType == "Player" then
-        local char = LP.Character
-        ORIENT_ROOT_V = char and char:FindFirstChild("HumanoidRootPart")
-    elseif formationType == "ClosestNPC" then
-        local myRoot = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
-        local npc = getNearestNPC(myRoot and myRoot.Position or Vector3.zero, 500)
-        ORIENT_ROOT_V = npc and npc:FindFirstChild("HumanoidRootPart")
-    elseif formationType == "ClickedPlayer" and clickedPlayerRef and clickedPlayerRef.Parent then
-        local char = clickedPlayerRef.Character
-        ORIENT_ROOT_V = char and char:FindFirstChild("HumanoidRootPart")
-    end
-    return ORIENT_ROOT_V
-end
-
 local function getFormationCenterTarget()
 
     if formationType == "Player" then
@@ -7715,16 +7355,11 @@ end
 
 local _wallCache = nil
 
-function wallFlatFwd(root)
-    local fwd = root and root.CFrame.LookVector or Vector3.new(0, 0, -1)
-    fwd = Vector3.new(fwd.X, 0, fwd.Z)
-    if fwd.Magnitude <= 0.01 then return Vector3.new(0, 0, -1) end
-    return fwd.Unit
-end
-
 local function wallPanelBasis(part)
     local root = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
-    local fwd = wallFlatFwd(root)
+    local fwd = root and root.CFrame.LookVector or Vector3.new(0, 0, -1)
+    fwd = Vector3.new(fwd.X, 0, fwd.Z)
+    fwd = fwd.Magnitude > 0.01 and fwd.Unit or Vector3.new(0, 0, -1)
     local rightD = fwd:Cross(Vector3.yAxis)
     local upD    = Vector3.yAxis
     local s = { { a = 1, v = part.Size.X }, { a = 2, v = part.Size.Y }, { a = 3, v = part.Size.Z } }
@@ -7811,7 +7446,9 @@ local function _wallTarget(index, total, part, t, probe)
     local scZ = math.max(0, formSizeZ) / 10
     local maxSc = math.max(scX, scZ)
 
-    local fwd = wallFlatFwd(root)
+    local fwd = root.CFrame.LookVector
+    fwd = Vector3.new(fwd.X, 0, fwd.Z)
+    fwd = fwd.Magnitude > 0.01 and fwd.Unit or Vector3.new(0, 0, -1)
     local rightD = fwd:Cross(Vector3.yAxis)
 
     local ctr = rp + fwd * (wallDist * maxSc)
@@ -7845,7 +7482,7 @@ function minigunMuzzle(rig, b, t)
 end
 
 ROT_BLOCK = {
-    Sniper=true, Strike=true, Meteor=true, Geyser=true, Homing=true, Railgun=true, Barrage=true, Cage=true,
+    Sniper=true, Strike=true, Meteor=true, Geyser=true, Homing=true, Railgun=true, Barrage=true,
     Satellite=true, Lightning=true, Boomerang=true, Scythe=true, Chained=true,
     Bridge=true, Text=true, Stickman=true, Seek=true, Draw=true, Comet=true,
     Slinky=true, Minigun=true, DroneV2=true,
@@ -7865,44 +7502,7 @@ function geyserColumn()
     if geyserSpot ~= Vector3.zero then return geyserSpot end
     return getFormationCenterTarget()
 end
-function cageFitRadius(rt)
-    if cageFitN == #selectedParts and (rt - cageFitAt) < 0.25 then return cageFitR end
-    local area = 0
-    local dmax = 0
-    for _, p in ipairs(selectedParts) do
-        if p and p.Parent then
-            local ok, s = pcall(function() return p.Size end)
-            local sx, sy, sz = 2, 2, 2
-            if ok and s and s.X > 0 and s.Y > 0 and s.Z > 0 then
-                sx, sy, sz = s.X, s.Y, s.Z
-            end
-            local a = sx * sz
-            local b = sx * sy
-            local c = sy * sz
-            if b > a then a = b end
-            if c > a then a = c end
-            area = area + a
-            local dm = sx
-            if sy > dm then dm = sy end
-            if sz > dm then dm = sz end
-            if dm > dmax then dmax = dm end
-        end
-    end
-    local r = 6
-    if area > 0 then
-        r = math.sqrt(area / (4 * math.pi)) * 1.06
-    end
-    local clear = 3.5 + dmax * 0.5
-    if r < clear then r = clear end
-    if r < 6 then r = 6 end
-    if r > 90 then r = 90 end
-    cageFitN = #selectedParts
-    cageFitAt = rt
-    cageFitR = r
-    return r
-end
 local function getTarget(index, total, part, t)
-    local rt = tick()
     local formYOffset = Vector3.new(0, formOffsetY, 0)
     local mHit = nil
     if _fcSnap ~= nil and _fcSnap == snapGen and _fcVal then
@@ -7929,7 +7529,7 @@ local function getTarget(index, total, part, t)
         return rp+(partOffsets[part] or Vector3.zero)*0.4+Vector3.new(0,2*scY,0)
     end
 
--- phallus
+
     if activeMode=="Mouse" then
         return mHit+(partOffsets[part] or Vector3.zero)*2.5
 
@@ -8126,10 +7726,8 @@ local function getTarget(index, total, part, t)
 
     elseif activeMode=="DNA" then
         local strand=(index-1)%2; local pos=math.floor((index-1)/2)
-        local strandN=strand==0 and math.ceil(total/2) or math.floor(total/2)
-        local pr=strandN>1 and pos/(strandN-1) or 0
-        local turns=math.max(1, math.min(3, math.floor(math.max(strandN, 1)/5)))
-        local a=pr*turns*math.pi*2+t*1.6+strand*math.pi
+        local pr=total>2 and pos/math.floor(total/2) or 0
+        local a=pr*3*math.pi*2+t*1.6+strand*math.pi
         local r=3*scR; local h=pr*12*scY
         return Vector3.new(mHit.X+math.cos(a)*r*scX,mHit.Y+h,mHit.Z+math.sin(a)*r*scZ)
 
@@ -8209,7 +7807,7 @@ local function getTarget(index, total, part, t)
         local hz = ((index * 0.75487766625 + 0.37) % 1) * 2 - 1
         local x = mHit.X + hx * 0.6 * math.max(formSizeX, 0)
         local z = mHit.Z + hz * 0.6 * math.max(formSizeZ, 0)
-        local topY = mHit.Y + 14 * scY -- jizztop was here
+        local topY = mHit.Y + 14 * scY
         local groundY = getGroundYAt(x, z, topY, part)
         local floorY = groundY and (groundY + part.Size.Y * 0.5 + 0.15) or (mHit.Y + 2 * scY)
         local dropHeight = math.max(topY - floorY, 2)
@@ -8240,7 +7838,7 @@ local function getTarget(index, total, part, t)
         local surge = (tick() < blackholeSurgeUntil) and 2 or 1
         if u < 0.6 then
             local su = u/0.6
-            local j = index - 1
+            local j = su*nCore
             local phi = (1+math.sqrt(5))/2
             local theta = 2*math.pi*j/phi + t*0.9*surge
             local cosY = 1-2*su
@@ -8264,65 +7862,15 @@ local function getTarget(index, total, part, t)
             return Vector3.new(center.X+off.X, center.Y+off.Y, center.Z+off.Z)
         end
 
-    elseif activeMode=="Infinity" then
-        local phase = ratio * math.pi * 2 + t * 1.3
-        local denom = 1 + math.sin(phase)^2 + 0.001
-        local a = formRadius * scR * 1.6
-        local px = a * math.cos(phase) / denom * scX
-        local pz = a * math.sin(phase) * math.cos(phase) / denom * scZ
-        local center = mHit
-        local axisRight = Vector3.new(1, 0, 0)
-        local axisForward = Vector3.new(0, 0, 1)
-        local axisUp = Vector3.yAxis
-        local root = getFormationOrientationRoot(t)
-        if root then
-            center = root.Position + root.CFrame.UpVector * (2 * scY)
-            axisRight = root.CFrame.RightVector
-            axisForward = root.CFrame.UpVector
-            axisUp = root.CFrame.LookVector
-        end
-        return center + axisRight * px + axisForward * pz + axisUp * 0
+    elseif activeMode=="Lemniscate" then
 
-    elseif activeMode=="Cross" then
-        local phase = ratio * 12 + t * 0.85
-        local seg = math.floor(phase) % 12
-        local f = phase - math.floor(phase)
-        local arm = formRadius * scR * 1.8
-        local thick = math.max(getAvgPartSize() * 0.55, arm * 0.16)
-        local pts = {
-            {-thick, -arm}, {thick, -arm}, {thick, -thick}, {arm, -thick},
-            {arm, thick}, {thick, thick}, {thick, arm}, {-thick, arm},
-            {-thick, thick}, {-arm, thick}, {-arm, -thick}, {-thick, -thick},
-        }
-        local p1 = pts[seg + 1]
-        local p2 = pts[(seg + 1) % 12 + 1]
-        local px = p1[1] + (p2[1] - p1[1]) * f
-        local pz = p1[2] + (p2[2] - p1[2]) * f
-        local center = mHit
-        local axisRight = Vector3.new(1, 0, 0)
-        local axisForward = Vector3.new(0, 0, 1)
-        local axisUp = Vector3.yAxis
-        local root = getFormationOrientationRoot(t)
-        if root then
-            center = root.Position + root.CFrame.UpVector * (2 * scY)
-            axisRight = root.CFrame.RightVector
-            axisForward = root.CFrame.UpVector
-            axisUp = root.CFrame.LookVector
-        end
-        return center + axisRight * px * scX + axisForward * pz * scZ + axisUp * 0
-
-    elseif activeMode=="Emblem" then
-        local center = mHit + Vector3.new(0, 2 * scY, 0)
-
-local a = ratio * math.pi * 2 + t * 0.4 -- did this one myself sorry if its bad the AI couldnt figure the shape out :(
-local R = formRadius * scR * 1.45
-local bx = math.sin(3 * a) + 0.5 * math.sin(a)
-local bz = math.cos(3 * a) - 0.5 * math.cos(a)
-local c, s = 0.70710678, 0.70710678
-local x = (bx * c - bz * s) * R * scX
-local z = (bx * s + bz * c) * R * scZ
-return center + Vector3.new(x, 0, z)
-
+        local phase  = ratio * math.pi*2 + t*1.3
+        local denom  = 1 + math.sin(phase)^2 + 0.001
+        local a      = formRadius * scR * 1.6
+        local x      = a * math.cos(phase) / denom * scX
+        local z      = a * math.sin(phase)*math.cos(phase) / denom * scZ
+        local y      = math.sin(t*3.2 + index*0.45) * 0.55 * scY
+        return Vector3.new(mHit.X+x, mHit.Y+2*scY+y, mHit.Z+z)
 
     elseif activeMode=="Blender" then
 
@@ -8376,7 +7924,7 @@ return center + Vector3.new(x, 0, z)
             end
         end
 
-    elseif activeMode=="Swarm" then -- ciloo.house:swarm()
+    elseif activeMode=="Swarm" then
 
         local off    = partOffsets[part] or Vector3.zero
         local R=DRONE_FX.rand(part)
@@ -8390,47 +7938,38 @@ return center + Vector3.new(x, 0, z)
         return mHit + Vector3.new(wanderX,wanderY,wanderZ) + jitter + Vector3.new(0,2*scY,0)
 
     elseif activeMode=="Satellite" then
-        local high = 14 * scY
-        local ringSlots = math.max(1, math.min(total, 12))
-        local dropH = math.max(high, 4)
-        local function satIdlePos()
+
+        local high     = 14 * scY
+        local clusterN = math.max(1, math.ceil(total / 4))
+
+        if satFired[part] then
+            return satTarget   
+        end
+
+        if index <= clusterN then
+            local ringSlots = 8
             local layer = math.floor((index - 1) / ringSlots)
             local slot  = (index - 1) % ringSlots
-            local a     = (slot / ringSlots) * math.pi * 2 + t * 0.5
+            local a     = (slot / ringSlots) * math.pi * 2 + t * 0.4
             local r     = math.max(3.5 * scX, 3.5 * scZ, 2)
             local y     = rp.Y + high + layer * (2.1 * scY)
             return Vector3.new(
                 rp.X + math.cos(a) * r,
                 y,
                 rp.Z + math.sin(a) * r)
-        end
-        local function satHelixPos(f, tight)
-            local topY   = satTarget.Y + high
-            local pr     = 1 - (f / dropH)
-            local strand = (index - 1) % 2
-            local a      = pr * 3 * math.pi * 2 + t * 1.6 + strand * math.pi
-            local r      = (tight and 1.5 or 3) * scR
+        else
+      
+            local hi = index - clusterN
+            local hn = math.max(total - clusterN, 1)
+            local a  = (hi - 1) / hn * math.pi * 2 + t * 0.56
+            local r  = formRadius * math.max(scX, scZ)
+            local ax = math.max(r * scX, 2)
+            local az = math.max(r * scZ, 2)
             return Vector3.new(
-                satTarget.X + math.cos(a) * r * scX,
-                topY - f,
-                satTarget.Z + math.sin(a) * r * scZ)
+                rp.X + math.cos(a) * ax,
+                rp.Y + high,
+                rp.Z + math.sin(a) * az)
         end
-        local satPhase = (index - 1) / math.max(total, 1)
-        if satState == "idle" then
-            return satIdlePos()
-        elseif satState == "move" then
-            local prog = math.clamp((rt - satStart) / SAT_MOVE, 0, 1)
-            local e = prog * prog * (3 - 2 * prog)
-            return satIdlePos():Lerp(satHelixPos(satPhase * dropH, false), e)
-        elseif satState == "blast" then
-            local fall = (satPhase * dropH + (rt - satStart) * 55) % dropH
-            return satHelixPos(fall, true)
-        elseif satState == "return" then
-            local prog = math.clamp((rt - satStart) / SAT_RETURN, 0, 1)
-            local e = prog * prog * (3 - 2 * prog)
-            return part.Position:Lerp(satIdlePos(), e)
-        end
-        return satIdlePos()
 
     elseif activeMode=="Minigun" then
 
@@ -8441,8 +7980,8 @@ return center + Vector3.new(x, 0, z)
             local from = minigunFlyFrom[part] or muzzle
             local ft = minigunFlyTgt[part]
             if not ft then ft = mHit end
-            local t0 = minigunFlyT0[part] or rt
-            local prog = math.clamp((rt - t0)/MINIGUN_FLY, 0, 1)
+            local t0 = minigunFlyT0[part] or t
+            local prog = math.clamp((t - t0)/MINIGUN_FLY, 0, 1)
             return from:Lerp(ft, prog*prog)
         end
         local k = math.floor((index-1)/rig.B)
@@ -8479,7 +8018,7 @@ return center + Vector3.new(x, 0, z)
         if stickBeamActive then
             local inArm = u >= 0.37 and u < 0.73
             local armMatch = stickArmIsLeft and u < 0.55 or (not stickArmIsLeft and u >= 0.55)
-            if inArm and armMatch and not stickFaceSet[part] and not gunFlying[part] then
+            if inArm and armMatch and not stickFaceSet[part] then
                 local lo, hi = 0.37, 0.73
                 if stickArmIsLeft then hi = 0.55 else lo = 0.55 end
                 local k = math.clamp((u - lo) / math.max(hi - lo, 0.001), 0, 1)
@@ -8500,9 +8039,9 @@ return center + Vector3.new(x, 0, z)
             local gfrom = gunFlyFrom[part] or originS
             local gft = gunFlyTgt[part]
             if not gft then gft = currentMouseHit end
-            local gt0 = gunFlyT0[part] or rt
+            local gt0 = gunFlyT0[part] or t
             local gtravel = gunFlyTravel[part] or 0.3
-            local gage = rt - gt0
+            local gage = t - gt0
             if gage < gtravel then
                 local gp = math.clamp(gage / math.max(gtravel, 0.01), 0, 1)
                 return gfrom:Lerp(gft, gp * gp)
@@ -8516,6 +8055,7 @@ return center + Vector3.new(x, 0, z)
         local ph     = isSitting and 0 or stickWalkPhase
         local hipY   = isSitting and (H * 0.18) or (H * 0.42)
         local amp    = 0.55 * walkF
+        local hipY   = isSitting and (H * 0.18) or (H * 0.42)
         local legLen = hipY - groundY
         local shY    = isSitting and (H * 0.32) or (H * 0.76)
         local headRW = 1.25 * scY
@@ -8750,7 +8290,7 @@ return center + Vector3.new(x, 0, z)
                 py = pw:Dot(bU) - 2.5 * scY
                 pz = pw:Dot(bF)
             end
-        elseif stickDanceActive and not stickHeliActive and u >= 0.37 and u < 0.73 and not stickFaceSet[part] then
+        elseif stickDanceActive and u >= 0.37 and u < 0.73 and not stickFaceSet[part] then
             local isLeft = u < 0.55
             local k = isLeft and ((u - 0.37) / 0.18) or ((u - 0.55) / 0.18)
             local flailT = tick() * 8 + (isLeft and 0 or math.pi)
@@ -8784,10 +8324,7 @@ return center + Vector3.new(x, 0, z)
             local armLen = H * 0.45
             local blockedMouse = stickmanBlocker(shW, currentMouseHit)
             local delta
-            if stickHeliActive then
-                local ha = t * 6
-                delta = (rightD * math.cos(ha) + lookD * math.sin(ha)) * ((isLeft and -1 or 1) * armLen * 2.5 * k)
-            elseif stickGunActive and isLeft == stickArmIsLeft and stickGunCharge[part] then
+            if stickGunActive and isLeft == stickArmIsLeft then
                 local gd = blockedMouse - shW
                 local gdir = gd.Magnitude > 0.01 and gd.Unit or lookD
                 local gp1 = gdir:Cross(Vector3.yAxis)
@@ -8846,7 +8383,7 @@ return center + Vector3.new(x, 0, z)
             if yEnd < minY and delta.Y < -0.001 then
                 delta = delta * ((minY - shY) / delta.Y)
             end
-            if not stickTPose and not stickHeliActive and not (tick() < stickSlapUntil and isLeft == stickArmIsLeft) and not (tick() < stickWaveUntil and isLeft ~= stickArmIsLeft) and not (stickGunActive and isLeft == stickArmIsLeft) then
+            if not stickTPose and not (tick() < stickSlapUntil and isLeft == stickArmIsLeft) and not (tick() < stickWaveUntil and isLeft ~= stickArmIsLeft) and not (stickGunActive and isLeft == stickArmIsLeft) then
                 if isLeft then
                     local swingTh = math.sin(ph) * amp * 0.75
                     local swingVec = lookD * (math.sin(swingTh) * k * armLen)
@@ -9021,9 +8558,9 @@ return center + Vector3.new(x, 0, z)
             math.sin(a) * r * breathe * scZ)
 
     elseif activeMode=="Homing" then
-        if homingChase and homingTarget and homingTarget.Parent and rt >= homingEndTime then
+        if homingChase and homingTarget and homingTarget.Parent and t >= homingEndTime then
             local tPos = homingTarget.Position
-            local cAge = rt - homingChaseT0
+            local cAge = t - homingChaseT0
             if cAge < 0 then cAge = 0 end
             local shell = math.max(1.2, 4.5 * scR) * (1 - math.clamp(cAge / 6, 0, 0.75))
             local gn = math.max(total, 1)
@@ -9037,9 +8574,9 @@ return center + Vector3.new(x, 0, z)
                 sy * rr,
                 math.sin(sa) * sr * rr)
         end
-        if homingTarget and homingTarget.Parent and rt < homingEndTime then
+        if homingTarget and homingTarget.Parent and t < homingEndTime then
             local tPos   = homingTarget.Position
-            local flight = math.clamp((rt - homingFireTime) / 1.1, 0, 1)
+            local flight = math.clamp((t - homingFireTime) / 1.1, 0, 1)
             local center = homingLaunchPos:Lerp(tPos, flight * 0.94)
             local toT    = tPos - center
             local dirCF
@@ -9078,7 +8615,7 @@ return center + Vector3.new(x, 0, z)
         aimDir = aimDir.Magnitude > 0.001 and aimDir.Unit or Vector3.new(0, 0, -1)
         if railgunFired then
             if railgunPhase == "firing" then
-                local prog = math.clamp((rt - railgunPhaseStart) / 0.4, 0, 1)
+                local prog = math.clamp((t - railgunPhaseStart) / 0.4, 0, 1)
                 local ease = prog * prog
                 local bundleOff = (partOffsets[part] or Vector3.zero) * 0.35
                 return origin:Lerp(railgunHitPos, ease) + bundleOff + Vector3.new(
@@ -9086,7 +8623,7 @@ return center + Vector3.new(x, 0, z)
                     math.cos(index * 1.7 + t * 36) * 0.3,
                     math.sin(index * 2.5 + t * 44) * 0.3)
             elseif railgunPhase == "exploding" then
-                local age = rt - railgunPhaseStart
+                local age = t - railgunPhaseStart
                 local out = part.Position - railgunHitPos
                 out = out.Magnitude > 0.01 and out.Unit or Vector3.new(0, 1, 0)
                 local r = 2 + age * 14
@@ -9097,7 +8634,7 @@ return center + Vector3.new(x, 0, z)
                     math.sin(a) * r)
             elseif railgunPhase == "returning" then
                 local backPos = origin + Vector3.new(0, 1, 0)
-                local p = math.clamp((rt - railgunPhaseStart) / 1.2, 0, 1)
+                local p = math.clamp((t - railgunPhaseStart) / 1.2, 0, 1)
                 return railgunHitPos:Lerp(backPos, p * p)
             end
         end
@@ -9108,7 +8645,7 @@ return center + Vector3.new(x, 0, z)
         local aimCF = CFrame.lookAt(origin, origin + aimDir)
         local chargeP = 0
         if railgunCharging then
-            chargeP = math.clamp((rt - railgunChargeStart) / 1, 0, 1)
+            chargeP = math.clamp((t - railgunChargeStart) / 1, 0, 1)
         end
         local maxSc   = math.max(scX, scZ)
         local len     = (formRadius * 2.2 + 8) * maxSc
@@ -9132,7 +8669,7 @@ return center + Vector3.new(x, 0, z)
             local res     = aimCF * Vector3.new(math.cos(aa) * rr, math.sin(aa) * rr * aspect, zi)
             local away    = res - origin
             if away.Magnitude < 6 then
-                res = origin + (away.Magnitude > 0.01 and away.Unit or Vector3.new(0, 1, 0)) * 6 -- i know everything in this section looks like mumbo jumbo btw but just go with it 
+                res = origin + (away.Magnitude > 0.01 and away.Unit or Vector3.new(0, 1, 0)) * 6
             end
             return res
         end
@@ -9400,6 +8937,7 @@ return center + Vector3.new(x, 0, z)
         local char = LP.Character
         local root = char and char:FindFirstChild("HumanoidRootPart")
         local origin = root and root.Position or mHit
+        local lookDir = root and root.CFrame.LookVector or Vector3.new(0, 0, -1)
         local rightDir = root and root.CFrame.RightVector or Vector3.new(1, 0, 0)
         local upDir = root and root.CFrame.UpVector or Vector3.new(0, 1, 0)
         
@@ -9407,10 +8945,11 @@ return center + Vector3.new(x, 0, z)
         local heartScale = formRadius * scR * 0.8
         local x = 16 * math.sin(theta)^3
         local y = 13 * math.cos(theta) - 5 * math.cos(2*theta) - 2 * math.cos(3*theta) - math.cos(4*theta)
+        local z = math.sin(theta * 2 + t * 2) * heartScale * 0.3
         local pulse = 1 + 0.1 * math.sin(t * 6)
         
-        local localPos = Vector3.new(x * heartScale * 0.05, y * heartScale * 0.05 + 5, 0)
-        local worldPos = origin + rightDir * localPos.X * scX * pulse + upDir * localPos.Y * scY * pulse
+        local localPos = Vector3.new(x * heartScale * 0.05, y * heartScale * 0.05 + 5, z * 0.3)
+        local worldPos = origin + rightDir * localPos.X * scX * pulse + upDir * localPos.Y * scY * pulse + lookDir * localPos.Z * scZ
         
         return worldPos
 
@@ -9451,10 +8990,7 @@ return center + Vector3.new(x, 0, z)
         return origin + rightDir * (lx * scX) + upDir * ly + lookDir * (lz * scZ)
 
     elseif activeMode=="Tree" then
-        if treeRank == nil or treeCount ~= total or (treeSnap ~= snapGen and rt - (treeAt or 0) >= 0.2) then
-            buildTreeRanks()
-            treeAt = rt
-        end
+        if treeSnap ~= snapGen or treeRank == nil or treeCount ~= total then buildTreeRanks() end
         local scYu = math.max(0, formSizeY) / 10
         local base = mHit + Vector3.new(0, 2*scYu, 0)
         local avg = treeAvg or 2
@@ -9657,7 +9193,7 @@ return center + Vector3.new(x, 0, z)
 
     elseif activeMode=="Lightning" then
         if lightningFired[part] and #lightningBolt >= 2 then
-            local age = rt - lightningFireTime
+            local age = t - lightningFireTime
             local stagger = ratio * 0.08
             local prog = (age - stagger) / LIGHTNING_TRAVEL
             if prog < 1 then
@@ -9692,7 +9228,7 @@ return center + Vector3.new(x, 0, z)
         local centerS = (rootN and rootN.Position or mHit) + Vector3.new(0, 9 * scY, 0)
         local ringR   = math.max(SNIPER_R * scR, 2)
         local faceCF  = rootN and rootN.CFrame or CFrame.identity
-        local since = rt - sniperFireTime
+        local since = t - sniperFireTime
         local tgtP  = sniperTargetPos
         local firingNow = (tgtP ~= Vector3.zero and since >= 0 and since <= SNIPER_CYCLE)
         local spin = t * (firingNow and 2.4 or 1.25)
@@ -9768,7 +9304,7 @@ return center + Vector3.new(x, 0, z)
         local homeC   = (rootBm2 and rootBm2.Position or mHit) + Vector3.new(0, 7 * scY, 0)
         local centerB, travelD, tiltB
         if boomerangActive then
-            local age  = rt - boomerangStart
+            local u     = math.clamp((t - boomerangStart) / BOOMERANG_T, 0, 1)
             local dv    = boomerangTarget - boomerangOrigin
             local D     = dv.Magnitude
             local dirU  = D > 0.01 and dv.Unit or Vector3.new(0, 0, -1)
@@ -9831,7 +9367,7 @@ return center + Vector3.new(x, 0, z)
             return baseC + Vector3.new(lx * sax, ly, lz * saz)
         end
         if strikeState ~= "idle" and strikeTarget ~= Vector3.zero then
-            local age  = rt - strikeStart
+            local age  = t - strikeStart
             local stag = ratio * 0.10
             if strikeState == "descend" then
                 local prog = math.clamp((age - stag) / STRIKE_DESCEND, 0, 1)
@@ -9860,20 +9396,16 @@ return center + Vector3.new(x, 0, z)
         local ballR = math.max(2.5*scR, 0.5*avg*(total^(1/3)), 1.5)
         local function ballPos()
             local phi = (1+math.sqrt(5))/2
-            local ii = index - 1
-            local theta = 2*math.pi*ii/phi + t*0.4
-            local cosY = 1-2*(ii/math.max(total-1,1))
+            local theta = 2*math.pi*k*total/phi + t*0.9
+            local cosY = 1-2*k
             local sinY = math.sqrt(math.max(0, 1-cosY*cosY))
-            return stageC + Vector3.new(
-                sinY*math.cos(theta)*ballR*scX,
-                cosY*ballR*scY,
-                sinY*math.sin(theta)*ballR*scZ)
+            return stageC + Vector3.new(sinY*math.cos(theta)*ballR*scX, cosY*ballR*scY, sinY*math.sin(theta)*ballR*scZ)
         end
         local function idlePos()
             return ballPos()
         end
         if meteorState ~= "idle" and meteorTarget ~= Vector3.zero then
-            local age = rt - meteorStart
+            local age = t - meteorStart
             local rodLen = math.max(10*scY, total*0.35)
             local rodTop = meteorTarget + Vector3.new(0, 40*scY, 0)
             local starC = meteorTarget + Vector3.new(0, 40*scY - rodLen*0.5, 0)
@@ -9921,49 +9453,10 @@ return center + Vector3.new(x, 0, z)
             end
         end
         return idlePos()
-    elseif activeMode=="Cage" then
-        local function cageIdlePos()
-            local pillars = math.clamp(math.ceil(total / 6), 1, 8)
-            local perPillar = math.max(1, math.ceil(total / pillars))
-            local spacing = math.min(2.2, math.max(0.6, 9 / perPillar))
-            local pillar = math.floor((index - 1) / perPillar)
-            local slot = (index - 1) % perPillar
-            local a = (pillar / pillars) * math.pi * 2 + t * 0.5
-            local pr = math.max(formRadius * 1.3, 5)
-            local y = rp.Y + (slot - (perPillar - 1) * 0.5) * spacing
-            return Vector3.new(
-                rp.X + math.cos(a) * pr,
-                y + math.sin(t * 2 + pillar) * 0.3,
-                rp.Z + math.sin(a) * pr)
-        end
-        local function cageSpherePos()
-            local phi = (1 + math.sqrt(5)) / 2
-            local ii = index - 1
-            local theta = 2 * math.pi * ii / phi + t * 0.4
-            local cosY = 1 - 2 * (ii / math.max(total - 1, 1))
-            local sinY = math.sqrt(math.max(0, 1 - cosY * cosY))
-            local R = cageFitRadius(rt)
-            local cy = cageTarget.Y + R * 0.25
-            return Vector3.new(
-                cageTarget.X + sinY * math.cos(theta) * R,
-                cy + cosY * R,
-                cageTarget.Z + sinY * math.sin(theta) * R)
-        end
-        if cageState == "idle" then
-            return cageIdlePos()
-        elseif cageState == "return" then
-            local prog = math.clamp((rt - cageStart) / CAGE_RETURN, 0, 1)
-            local e = prog * prog * (3 - 2 * prog)
-            return part.Position:Lerp(cageIdlePos(), e)
-        end
-        return cageSpherePos()
     elseif activeMode=="Geyser" then
         local rootP = char and char:FindFirstChild("HumanoidRootPart")
-        local col = geyserColumn()
-        local leashRoot = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
-        local leashPos = leashRoot and leashRoot.Position or geyserSpot
-        local homeC = (leashPos or mHit) + Vector3.new(0, formOffsetY, 0)
-        local lockC = col + Vector3.new(0, formOffsetY, 0)
+        local homeC = ((rootP and rootP.Position) or mHit) + Vector3.new(0, formOffsetY, 0)
+        local lockC = geyserColumn() + Vector3.new(0, formOffsetY, 0)
         local function bedPos(c)
             local a = index*2.399963 + t*0.9
             local rr = (2 + ratio*formRadius)*scR
@@ -9974,12 +9467,10 @@ return center + Vector3.new(x, 0, z)
             return bedPos(homeC)
         end
         local function holdPos()
-            local hc = geyserHoldC
-            if hc == Vector3.zero then return bedPos(lockC) end
-            return bedPos(hc + Vector3.new(0, formOffsetY, 0))
+            return bedPos(lockC)
         end
         if geyserState ~= "idle" then
-            local age = tick() - geyserStart
+            local age = t - geyserStart
             local col = lockC
             if geyserState == "stage" then
                 local prog = math.clamp(age / GEYSER_STAGE, 0, 1)
@@ -10103,7 +9594,7 @@ return center + Vector3.new(x, 0, z)
         local swingP = 0
         local isSwing = scytheState=="swing"
         if isSwing then
-            local rawP = (rt - scytheStart)/SCYTHE_SWING
+            local rawP = (t - scytheStart)/SCYTHE_SWING
             if rawP < 1 then swingP = rawP
             elseif rawP < 2 then swingP = 2 - rawP
             else swingP = 1 end
@@ -10292,126 +9783,10 @@ return center + Vector3.new(x, 0, z)
         local atk = CFrame.Angles(ak * 1.0472, ak * 2.0944, 0) * Vector3.new(alx, aly, alz)
         local atb = CFrame.Angles((t * 0.23) % (math.pi * 2), (t * 0.17) % (math.pi * 2), 0) * atk
         return Vector3.new(mHit.X + atb.X, mHit.Y + atb.Y + 4 * scY, mHit.Z + atb.Z)
-    elseif activeMode=="Pulsar" then
-        total = math.max(total, 1)
-        local coreN = math.clamp(math.floor(total * 0.16 + 0.5), 1, total)
-        local rem = total - coreN
-        local diskN = math.floor(rem * 0.57142857 + 0.5)
-        if diskN > rem then diskN = rem end
-        local jetN = rem - diskN
-        local cy = mHit.Y + 5 * scY
-        if index <= coreN then
-            if coreN == 1 then
-                return Vector3.new(mHit.X, cy, mHit.Z)
-            end
-            local i = index - 1
-            local y = 1 - 2 * (i + 0.5) / coreN
-            local rr = math.sqrt(math.max(0, 1 - y * y))
-            local th = i * 2.399963229728653 + t * 0.4
-            local cr = 1.2 * scR * (1 + 0.08 * math.sin(t * 3))
-            return Vector3.new(
-                mHit.X + math.cos(th) * rr * cr,
-                cy + y * cr,
-                mHit.Z + math.sin(th) * rr * cr)
-        end
-        local dj = index - coreN
-        if dj <= diskN then
-            local perArm = math.max(1, math.ceil(diskN / 3))
-            local arm = math.floor((dj - 1) / perArm)
-            local k = (dj - 1) % perArm
-            local u = k / math.max(perArm - 1, 1)
-            local ang = arm * 2.0943951023931953 + 2.4 * u + t * 0.8
-            local rad = (1.5 + 4.5 * u) * scR
-            local dx = math.cos(ang) * rad
-            local dz = math.sin(ang) * rad
-            local yy = cy + dz * 0.3420201433256687 + 0.35 * math.sin(2 * ang - 2 * t) * (1 - u) * scY
-            return Vector3.new(
-                mHit.X + dx,
-                yy,
-                mHit.Z + dz * 0.9396926207859084)
-        end
-        local jj = index - coreN - diskN
-        local perJet = math.max(1, math.ceil(jetN / 2))
-        local side = jj <= perJet and 1 or -1
-        local j = (jj - 1) % perJet + 1
-        local v = ((j - 1) / perJet + t * 0.35) % 1
-        local az = t * 1.4
-        local ct = 0.8191520442889918
-        local st = 0.573576436351046
-        local dx = st * math.cos(az) * side
-        local dy = ct * side
-        local dz = st * math.sin(az) * side
-        local dist = (1.5 + 7.5 * v) * scR
-        local px = -math.sin(az)
-        local pz = math.cos(az)
-        local wob = math.sin(j * 2.399963229728653 + t * 2) * 0.45 * v * scR
-        return Vector3.new(
-            mHit.X + dx * dist + px * wob,
-            cy + dy * dist,
-            mHit.Z + dz * dist + pz * wob)
-    elseif activeMode=="Lotus" then
-        total = math.max(total, 1)
-        local innerN = math.clamp(math.floor(total * 0.2 + 0.5), 1, total)
-        local rem = total - innerN
-        local midN = math.clamp(math.floor(total * 0.3 + 0.5), 0, rem)
-        local outerN = rem - midN
-        local layer, n, j
-        if index <= innerN then
-            layer = 1
-            n = innerN
-            j = index
-        elseif index <= innerN + midN then
-            layer = 2
-            n = midN
-            j = index - innerN
-        else
-            layer = 3
-            n = outerN
-            j = index - innerN - midN
-        end
-        local p = (j - 1) % 5
-        local k = math.floor((j - 1) / 5)
-        local perPetal = math.max(1, math.ceil(n / 5))
-        local u = k / math.max(perPetal - 1, 1)
-        local r0, len, rise, curl, base, sweep, twist
-        if layer == 1 then
-            r0 = 0.5
-            len = 2.2
-            rise = 3.4
-            curl = 1.1
-            base = 0.8
-            sweep = 0.10
-            twist = 0
-        elseif layer == 2 then
-            r0 = 0.7
-            len = 3.8
-            rise = 2.2
-            curl = 1.6
-            base = 0.3
-            sweep = 0.16
-            twist = 0.18
-        else
-            r0 = 0.9
-            len = 5.4
-            rise = 1.0
-            curl = 2.0
-            base = 0
-            sweep = 0.22
-            twist = 0.36
-        end
-        local bloom = 0.88 + 0.12 * math.sin(t * 0.7)
-        local ang = p * 1.2566370614359172 + twist + sweep * u + t * 0.18
-        local rad = (r0 + len * u) * bloom * scR
-        local yy = mHit.Y + scY + (base + rise * u + curl * u ^ 4) * scY
-        return Vector3.new(
-            mHit.X + math.cos(ang) * rad,
-            yy,
-            mHit.Z + math.sin(ang) * rad)
     elseif activeMode=="Hand" then
         do
-            if handPalmRank == nil or handPalmCount ~= total or (handPalmSnap ~= snapGen and rt - (handPalmAt or 0) >= 0.2) then
+            if handPalmSnap ~= snapGen or handPalmRank == nil or handPalmCount ~= total then
                 handPalmSnap = snapGen
-                handPalmAt = rt
                 handPalmCount = total
                 handPalmRank = {}
                 local sized = {}
@@ -10447,17 +9822,6 @@ return center + Vector3.new(x, 0, z)
             fBase = snapBase or mHit
         end
         local now = tick()
-        local snapShot = handSnapParts[part]
-        if snapShot and snapShot.active then
-            local snapAge = now - snapShot.t0
-            if snapShot.stage == "fly" or snapShot.stage == "hold" then
-                return snapShot.target
-            elseif snapShot.stage == "return" then
-                local se = math.clamp(snapAge / HAND_SNAP_RETURN, 0, 1)
-                se = se * se * (3 - 2 * se)
-                return snapShot.target:Lerp(snapShot.from, se)
-            end
-        end
         local scRSafe = math.max(scR, 0.4)
         local gunK = 0
         if handGunHeld then
@@ -10468,13 +9832,10 @@ return center + Vector3.new(x, 0, z)
         if handGunHeld then
             handGunTarget = currentMouseHit
         end
-        local pointLive = handPointActive() and gunK <= 0
         local steady = 1 - 0.5 * gunK
-        if pointLive then steady = 0 end
         local bob = math.sin(t * 2.0 + 0.7) * 0.08 * scRSafe * steady
         local swayBase = math.sin(t * 1.3) * 0.1 * scRSafe * steady
         local breathe = math.sin(t * 2.0) * 0.05 * scRSafe
-        if pointLive then breathe = 0 end
         local sizeKEst = math.clamp((handFitAvg or 2) / 2, 0.8, 2.5)
         local palmREst = math.max(formRadius * 0.26, 0.6) * scR * sizeKEst
         local wristEst = palmREst * 1.15 * 0.5 + palmREst * 0.5
@@ -10495,7 +9856,7 @@ return center + Vector3.new(x, 0, z)
                 local fXZ = Vector3.new(fFlat.X, 0, fFlat.Z)
                 if fXZ.Magnitude > 0.5 then
                     local yawOnly = fXZ.Unit
-                    local newR = yawOnly:Cross(Vector3.yAxis)
+                    local newR = Vector3.yAxis:Cross(yawOnly)
                     if newR.Magnitude < 0.01 then
                         newR = Vector3.new(1, 0, 0)
                     else
@@ -10506,17 +9867,15 @@ return center + Vector3.new(x, 0, z)
                     hRight = newR
                 end
             end
-        elseif pointLive then
+        elseif handMousePoint and not flickLive and not crushLive and gunK <= 0 then
             local aimP = currentMouseHit - baseC
-            if aimP.X == aimP.X and aimP.Y == aimP.Y and aimP.Z == aimP.Z then
-                local flatP = Vector3.new(aimP.X, 0, aimP.Z)
-                if flatP.Magnitude > 1 then
-                    local aimN = flatP.Unit
-                    local downV = Vector3.new(0, -1, 0)
-                    hUp = aimN
-                    hLook = downV
-                    hRight = downV:Cross(aimN)
-                end
+            local flatP = Vector3.new(aimP.X, 0, aimP.Z)
+            if flatP.Magnitude > 1 then
+                local aimN = flatP.Unit
+                local downV = Vector3.new(0, -1, 0)
+                hUp = aimN
+                hLook = downV
+                hRight = downV:Cross(aimN)
             end
         elseif (handGesture == 4 or handGesture == 5) and not handMousePoint and not flickLive and not crushLive and gunK <= 0 then
             local oR = hRight
@@ -10529,12 +9888,6 @@ return center + Vector3.new(x, 0, z)
                 hUp = oR
             end
             thumbSide = true
-        end
-        if handSnapStage ~= "idle" then
-            local oR = hRight
-            local oU = hUp
-            hRight = oU
-            hUp = -oR
         end
         if handSlapActive and not flickLive and not crushLive then
             local sUp = handSlapUp
@@ -10657,81 +10010,6 @@ return center + Vector3.new(x, 0, z)
         if waveK > 0 then
             tiltA = math.sin(now * 7.0) * 0.35 * waveK
         end
-        local wristPitch = 0
-        local wristYaw = 0
-        local snapLoad = 0
-        local snapStrike = 0
-        local snapFollow = 0
-        local kissOpen = 0
-        local gestureAnim = not pointLive and not flickLive and not crushLive and gunK <= 0 and not handSlapActive and waveK <= 0
-        local gestureAge = t - (handGestureAt or t)
-        if handGesture == 7 and gestureAnim then
-            tiltA = -0.18 + math.sin(gestureAge * 1.9) * 0.035
-            wristPitch = 0.16 + math.sin(gestureAge * 1.9) * 0.04
-        elseif handGesture == 8 and gestureAnim then
-            tiltA = math.sin(gestureAge * 5.4) * 0.20
-            wristPitch = 0.15 + math.sin(gestureAge * 5.4 + 0.8) * 0.09
-            wristYaw = math.sin(gestureAge * 2.0) * 0.05
-        elseif handGesture == 9 and gestureAnim then
-            tiltA = math.sin(gestureAge * 1.3) * 0.045
-            wristPitch = 0.12
-            wristYaw = 0.05
-        elseif handGesture == 10 and gestureAnim then
-            tiltA = -0.12 + math.sin(gestureAge * 1.8) * 0.03
-            wristPitch = 0.12
-        elseif handGesture == 11 and gestureAnim then
-            tiltA = -0.14
-            wristPitch = 0.14
-        elseif handGesture == 12 and gestureAnim then
-            tiltA = 0.65 + math.sin(gestureAge * 2.7) * 0.07
-            wristPitch = -0.12 + math.sin(gestureAge * 2.7 + 0.6) * 0.04
-            wristYaw = 0.10
-        elseif handGesture == 13 and gestureAnim then
-            local saluteK = math.exp(-gestureAge * 3.5)
-            tiltA = -0.85 + saluteK * 0.22
-            wristPitch = -0.28 + saluteK * 0.40
-            wristYaw = 0.12
-        elseif handGesture == 14 and gestureAnim then
-            local kp = gestureAge % 2.8
-            if kp < 0.85 then
-                kissOpen = 0
-            elseif kp < 1.25 then
-                kissOpen = (kp - 0.85) / 0.4
-                kissOpen = kissOpen * kissOpen * (3 - 2 * kissOpen)
-            elseif kp < 1.75 then
-                kissOpen = 1
-            else
-                kissOpen = 1 - (kp - 1.75) / 1.05
-                kissOpen = kissOpen * kissOpen * (3 - 2 * kissOpen)
-            end
-            tiltA = 0.12 * (1 - kissOpen) + 0.20 * kissOpen
-            wristPitch = -0.18 + kissOpen * 0.55
-            wristYaw = kissOpen * 0.28
-        end
-        if handSnapStage ~= "idle" then
-            local snapAge = now - handSnapT0
-            if handSnapStage == "load" then
-                snapLoad = math.clamp(snapAge / HAND_SNAP_LOAD, 0, 1)
-                snapLoad = snapLoad * snapLoad * (3 - 2 * snapLoad)
-                wristPitch = -0.08 * snapLoad
-                wristYaw = 0.03 * snapLoad
-                tiltA = tiltA + 0.02 * snapLoad
-            elseif handSnapStage == "strike" then
-                snapStrike = math.clamp(snapAge / HAND_SNAP_STRIKE, 0, 1)
-                snapStrike = snapStrike * snapStrike
-                wristPitch = 0.10 * snapStrike
-                wristYaw = -0.08 * snapStrike
-            elseif handSnapStage == "fly" then
-                snapFollow = math.exp(-snapAge * 9)
-            end
-        end
-        if pointLive then
-            tiltA = 0
-            wristPitch = 0
-            wristYaw = 0
-        end
-        local idleAge = t - handIdleT0
-        local idleEnv = math.min(math.clamp(idleAge / 0.35, 0, 1), math.clamp((handIdleDur - idleAge) / 0.5, 0, 1))
         local tiltC = math.cos(tiltA)
         local tiltS = math.sin(tiltA)
         local wristP = baseC + hUp * (0 - palmH * 0.5 - 0.5 * palmR)
@@ -10918,9 +10196,6 @@ return center + Vector3.new(x, 0, z)
                 local rpy = relP:Dot(hUp)
                 rawP = wristP + hRight * (rpx * tiltC - rpy * tiltS) + hUp * (rpx * tiltS + rpy * tiltC) + hLook * relP:Dot(hLook)
             end
-            if wristPitch ~= 0 or wristYaw ~= 0 then
-                rawP = DRONE_FX.handWristTurn(wristP, rawP, hRight, hUp, hLook, wristPitch, wristYaw)
-            end
             rawP = rawP + hLook * (myR * 0.4)
             if gunK > 0 and _gunGCF then
                 rawP = wristP + _gunHCF:Lerp(_gunGCF, gunK) * (_gunHCi * (rawP - wristP))
@@ -10965,7 +10240,6 @@ return center + Vector3.new(x, 0, z)
             tilt = 0.14
         end
         local beck = (math.sin(t * 1.7 + f * 0.8) * 0.1 + math.sin(t * 2.3 + f * 1.3) * 0.06) * (1 - stiffK)
-        if pointLive then beck = 0 end
         local b1 = 0.38 + beck
         local b2 = 0.5 + beck * 1.2
         local b3 = 0.42 + beck * 0.8
@@ -11026,7 +10300,7 @@ return center + Vector3.new(x, 0, z)
                 b2 = 1.25
                 b3 = 1.0
             end
-        elseif handGesture == 3 or pointLive then
+        elseif handGesture == 3 or handMousePoint then
             if f == 1 then
                 b1 = 0.04
                 b2 = 0.04
@@ -11067,147 +10341,10 @@ return center + Vector3.new(x, 0, z)
                 b2 = 0.4
                 b3 = 0.3
             end
-        elseif handGesture == 7 then
-            if f == 0 then
-                baseX = 0.78 * palmR
-                baseY = 0.12 * palmH
-                fan = 0.15
-                tilt = 0.12
-                b1 = 0.90
-                b2 = 1.00
-                b3 = 0.70
-            elseif f == 1 then
-                fan = -0.25
-                tilt = 0.10
-                b1 = 0.35
-                b2 = 0.65
-                b3 = 0.35
-            else
-                b1 = 1.15
-                b2 = 1.25
-                b3 = 1.0
-            end
-        elseif handGesture == 8 then
-            if f == 1 or f == 4 then
-                b1 = 0.04
-                b2 = 0.04
-                b3 = 0.04
-                fan = f == 1 and -0.12 or 0.22
-            elseif f == 0 then
-                baseX = 0.45 * palmR
-                fan = -0.25
-                b1 = 0.90
-                b2 = 1.05
-                b3 = 0.80
-            else
-                b1 = 1.15
-                b2 = 1.25
-                b3 = 1.0
-            end
-        elseif handGesture == 9 then
-            b1 = 0.04
-            b2 = 0.04
-            b3 = 0.04
-            if f == 0 then
-                baseX = 0.90 * palmR
-                fan = 0.55
-                tilt = 0.12
-                b1 = 0.12
-                b2 = 0.12
-                b3 = 0.10
-            elseif f == 1 or f == 2 then
-                fan = f == 1 and -0.04 or -0.18
-            else
-                fan = f == 3 and 0.22 or 0.38
-            end
-        elseif handGesture == 10 then
-            if f == 0 then
-                baseX = 0.72 * palmR
-                baseY = 0.10 * palmH
-                fan = 0.15
-                tilt = 0.10
-                b1 = 0.80
-                b2 = 0.90
-                b3 = 0.55
-            elseif f == 1 then
-                fan = -0.18
-                tilt = 0.10
-                b1 = 0.50
-                b2 = 0.80
-                b3 = 0.50
-            else
-                b1 = 0.04
-                b2 = 0.04
-                b3 = 0.04
-                fan = (tops[f] or 0) * 0.9
-            end
-        elseif handGesture == 11 then
-            if f == 1 or f == 2 then
-                tilt = 0.06
-                b1 = 0.04
-                b2 = 0.04
-                b3 = 0.04
-                fan = f == 1 and -0.55 or 0.50
-            elseif f == 0 then
-                baseX = 0.42 * palmR
-                fan = -0.25
-                b1 = 0.90
-                b2 = 1.00
-                b3 = 0.75
-            else
-                b1 = 1.15
-                b2 = 1.25
-                b3 = 1.0
-            end
-        elseif handGesture == 12 then
-            if f == 0 then
-                baseX = 1.02 * palmR
-                fan = 0.75
-                tilt = 0.05
-                b1 = 0.04
-                b2 = 0.04
-                b3 = 0.04
-            elseif f == 4 then
-                fan = -0.18
-                tilt = 0.05
-                b1 = 0.04
-                b2 = 0.04
-                b3 = 0.04
-            else
-                b1 = 1.15
-                b2 = 1.25
-                b3 = 1.0
-            end
-        elseif handGesture == 13 then
-            if f == 0 then
-                baseX = 0.42 * palmR
-                fan = -0.20
-                tilt = 0.14
-                b1 = 0.70
-                b2 = 0.85
-                b3 = 0.60
-            else
-                b1 = 0.03
-                b2 = 0.03
-                b3 = 0.03
-                fan = (tops[f] or 0) * 0.05
-            end
-        elseif handGesture == 14 then
-            if f == 0 then
-                b1 = 0.65 * (1 - kissOpen) + 0.04 * kissOpen
-                b2 = 0.85 * (1 - kissOpen) + 0.04 * kissOpen
-                b3 = 0.55 * (1 - kissOpen) + 0.04 * kissOpen
-                fan = fan * (1 - kissOpen) + 0.65 * kissOpen
-            else
-                b1 = 0.55 * (1 - kissOpen) + 0.04 * kissOpen
-                b2 = 0.80 * (1 - kissOpen) + 0.04 * kissOpen
-                b3 = 0.55 * (1 - kissOpen) + 0.04 * kissOpen
-                fan = fan * (1 - kissOpen) + (tops[f] or 0) * 1.6 * kissOpen
-            end
         end
         local gunPoseK = gunK
         local stretch = 1
-        if (handGesture == 3 or pointLive) and f == 1 then
+        if (handGesture == 3 or handMousePoint) and f == 1 then
             stretch = 1.35
         end
         if gunPoseK > 0 then
@@ -11276,134 +10413,6 @@ return center + Vector3.new(x, 0, z)
                 b3 = b3 * (1 - hk) + 0.05 * hk
             end
         end
-        local snapOpen = 0
-        if handSnapStage == "load" then
-            if f == 0 then
-                baseX = 0.82 * palmR
-                baseY = 0.08 * palmH
-                fan = 0.30
-                tilt = 0.20
-                b1 = 0.60 + 0.20 * snapLoad
-                b2 = 0.75 + 0.20 * snapLoad
-                b3 = 0.45 + 0.20 * snapLoad
-            elseif f == 2 then
-                baseX = -0.02 * palmR
-                baseY = 0.55 * palmH
-                fan = -0.12
-                tilt = 0.16
-                b1 = 0.45 + 0.35 * snapLoad
-                b2 = 0.60 + 0.30 * snapLoad
-                b3 = 0.32 + 0.23 * snapLoad
-            elseif f == 1 then
-                fan = -0.35
-                tilt = 0.14
-                b1 = 0.10
-                b2 = 0.12
-                b3 = 0.08
-            else
-                baseY = 0.12 * palmH
-                fan = (tops[f] or 0) * 0.22
-                tilt = 0.06
-                b1 = 0.75 + 0.25 * snapLoad
-                b2 = 0.85 + 0.25 * snapLoad
-                b3 = 0.55 + 0.20 * snapLoad
-            end
-        elseif handSnapStage == "strike" then
-            if f == 0 then
-                baseX = (0.82 + 0.25 * snapStrike) * palmR
-                baseY = 0.08 * palmH
-                fan = 0.30 + 0.25 * snapStrike
-                tilt = 0.20 - 0.10 * snapStrike
-                b1 = 0.80 * (1 - snapStrike) + 0.05 * snapStrike
-                b2 = 0.95 * (1 - snapStrike) + 0.06 * snapStrike
-                b3 = 0.65 * (1 - snapStrike) + 0.05 * snapStrike
-            elseif f == 2 then
-                baseX = -0.02 * palmR
-                baseY = (0.55 - 0.30 * snapStrike) * palmH
-                fan = -0.12 + 0.04 * snapStrike
-                tilt = 0.16
-                b1 = 0.80 + 0.35 * snapStrike
-                b2 = 0.90 + 0.30 * snapStrike
-                b3 = 0.55 + 0.20 * snapStrike
-            elseif f == 1 then
-                fan = -0.35
-                tilt = 0.14
-                b1 = 0.10
-                b2 = 0.12
-                b3 = 0.08
-            else
-                baseY = 0.12 * palmH
-                fan = (tops[f] or 0) * 0.22
-                tilt = 0.06
-                b1 = 1.00
-                b2 = 1.10
-                b3 = 0.75
-            end
-        elseif handSnapStage == "fly" then
-            snapOpen = 1 - snapFollow
-            if f == 0 then
-                baseX = 1.07 * palmR
-                baseY = 0.08 * palmH
-                fan = 0.55
-                tilt = 0.10
-                b1 = 0.05
-                b2 = 0.06
-                b3 = 0.05
-            elseif f == 2 then
-                baseX = -0.02 * palmR
-                baseY = 0.25 * palmH
-                fan = -0.08
-                tilt = 0.16
-                b1 = 1.15
-                b2 = 1.20
-                b3 = 0.75
-            elseif f == 1 then
-                fan = -0.35 * snapFollow - 0.21 * snapOpen
-                tilt = 0.14 * snapFollow + 0.08 * snapOpen
-                b1 = 0.10 * snapFollow + 0.38 * snapOpen
-                b2 = 0.12 * snapFollow + 0.50 * snapOpen
-                b3 = 0.08 * snapFollow + 0.42 * snapOpen
-            else
-                baseY = 0.12 * palmH
-                fan = (tops[f] or 0) * 0.22
-                tilt = 0.06
-                b1 = 1.00
-                b2 = 1.10
-                b3 = 0.75
-            end
-        end
-        if handIdleAct == "piano" then
-            local tap = math.max(0, math.sin(idleAge * 9 - f * 0.9)) ^ 8 * idleEnv
-            if f == 0 then tap = tap * 0.55 end
-            tilt = tilt + tap * 0.035
-            b1 = b1 + tap * 0.65
-            b2 = b2 + tap * 0.55
-            b3 = b3 + tap * 0.18
-        elseif handIdleAct == "stress" then
-            local closeK = 0
-            if idleAge >= 0.3 and idleAge <= 1.7 then
-                closeK = math.max(0, math.sin((idleAge - 0.3) * math.pi * 4 / 1.4)) * idleEnv
-            end
-            if f == 0 then
-                b1 = b1 * (1 - closeK) + 0.90 * closeK
-                b2 = b2 * (1 - closeK) + 1.00 * closeK
-                b3 = b3 * (1 - closeK) + 0.75 * closeK
-            else
-                b1 = b1 * (1 - closeK) + 1.10 * closeK
-                b2 = b2 * (1 - closeK) + 1.20 * closeK
-                b3 = b3 * (1 - closeK) + 0.95 * closeK
-            end
-            if idleAge >= 1.7 and idleAge <= 2.4 then
-                local crack = math.max(0, math.sin((idleAge - 1.7) * 12 - f * 0.55)) * idleEnv
-                b1 = b1 + crack * 0.12
-                b2 = b2 + crack * 0.08
-            end
-            if idleAge >= 2.2 then
-                local looseK = math.clamp(1 - (idleAge - 2.2) / 1.6, 0, 1) * idleEnv
-                b1 = b1 + math.sin(idleAge * 10 + f * 0.7) * 0.10 * looseK
-                b2 = b2 + math.sin(idleAge * 11 + f * 0.9) * 0.08 * looseK
-            end
-        end
         if stiffK > 0 then
             b1 = b1 * (1 - stiffK) + 0.06 * stiffK
             b2 = b2 * (1 - stiffK) + 0.06 * stiffK
@@ -11429,13 +10438,10 @@ return center + Vector3.new(x, 0, z)
         local j2 = j1 + d1 * (0.34 * flen * stretch)
         local dT = hUp * math.cos(aT) + hLook * math.sin(aT) + hRight * fan
         if dT.Magnitude < 0.01 then dT = d1 else dT = dT.Unit end
-        if pointLive and f == 1 then
+        if handMousePoint and f == 1 then
             local pointDir = currentMouseHit - base
-            local pointDist = pointDir.Magnitude
-            if pointDist > 0.01 and pointDir.X == pointDir.X and pointDir.Y == pointDir.Y and pointDir.Z == pointDir.Z then
-                pointDir = pointDir / pointDist
-                local wantStretch = math.max(1.35, pointDist / math.max(flen, 0.001))
-                stretch = 1.35 + (wantStretch - 1.35) * math.clamp(handPointStretch or 0, 0, 1)
+            if pointDir.Magnitude > 0.01 then
+                pointDir = pointDir.Unit
                 d0 = pointDir
                 d1 = pointDir
                 dT = pointDir
@@ -11447,17 +10453,6 @@ return center + Vector3.new(x, 0, z)
             d0 = hRight
             d1 = hRight
             dT = hRight
-            j1 = base + d0 * (0.38 * flen * stretch)
-            j2 = j1 + d1 * (0.34 * flen * stretch)
-        end
-        if (handSnapStage == "strike" or handSnapStage == "fly") and f == 0 then
-            local upK = handSnapStage == "strike" and snapStrike * 0.38 or 0.38
-            d0 = d0:Lerp(hRight, upK)
-            d1 = d1:Lerp(hRight, upK)
-            dT = dT:Lerp(hRight, upK)
-            if d0.Magnitude < 0.01 then d0 = hRight else d0 = d0.Unit end
-            if d1.Magnitude < 0.01 then d1 = d0 else d1 = d1.Unit end
-            if dT.Magnitude < 0.01 then dT = d1 else dT = dT.Unit end
             j1 = base + d0 * (0.38 * flen * stretch)
             j2 = j1 + d1 * (0.34 * flen * stretch)
         end
@@ -11497,27 +10492,6 @@ return center + Vector3.new(x, 0, z)
                 whip = whip + hLook * (1.0 * scRSafe * hk4 * seg * seg)
             end
         end
-        if handSnapStage == "load" and (f == 0 or f == 2) then
-            local meetC = baseC + hRight * ((0.38 + 0.04 * snapLoad) * palmR) + hUp * (palmH * (0.29 + 0.06 * snapLoad) + 0.08 * palmR) + hLook * (0.12 * palmR)
-            whip = whip + (meetC - tip) * (snapLoad * snapLoad * seg * seg)
-        elseif (handSnapStage == "strike" or handSnapStage == "fly") and f == 2 then
-            local strikeC = baseC + hRight * (0.50 * palmR) + hUp * (0.05 * palmH) + hLook * (0.42 * palmR)
-            local strikeK = handSnapStage == "strike" and snapStrike or 1
-            whip = whip + (strikeC - tip) * (strikeK * seg * seg)
-        end
-        if (handGesture == 7 or handGesture == 10) and (f == 0 or f == 1) then
-            local meetC = baseC + hRight * (0.30 * palmR) + hUp * (palmH * 0.60) + hLook * (0.30 * palmR)
-            whip = whip + (meetC - tip) * (0.90 * seg * seg)
-        elseif handGesture == 14 then
-            local pinchC = baseC + hUp * (palmH * 0.55 + 0.45 * palmR) + hLook * (0.25 * palmR)
-            whip = whip + (pinchC - tip) * ((1 - kissOpen) * 0.90 * seg * seg)
-            whip = whip + hLook * (kissOpen * 0.60 * scRSafe * seg * seg)
-        end
-        if pointLive then
-            flutter = 0
-            swayTip = 0
-            whip = Vector3.zero
-        end
         local rawF = pos + hRight * swayTip + hLook * flutter + whip
         if gunK > 0 and f ~= 1 and _gunGCF then
             local RR = _gunHCF:Lerp(_gunGCF, gunK)
@@ -11542,9 +10516,6 @@ return center + Vector3.new(x, 0, z)
             local rfy = relF:Dot(hUp)
             rawF = wristP + hRight * (rfx * tiltC - rfy * tiltS) + hUp * (rfx * tiltS + rfy * tiltC) + hLook * relF:Dot(hLook)
         end
-        if wristPitch ~= 0 or wristYaw ~= 0 then
-            rawF = DRONE_FX.handWristTurn(wristP, rawF, hRight, hUp, hLook, wristPitch, wristYaw)
-        end
         do
             local minYF = crushFloorY and (crushFloorY + myR + 0.35) or nil
             if not minYF then minYF = flickHandFloorY end
@@ -11566,48 +10537,16 @@ local function applyFormRot(part, pos)
         local root = char and char:FindFirstChild("HumanoidRootPart")
         center = (root and root.Position or pos) + Vector3.new(0, formOffsetY, 0)
     else
-        if _fcSnap ~= snapGen or not _fcVal then
-            _fcVal = getFormationCenterTarget()
-            _fcSnap = snapGen
-        end
-        center = _fcVal + Vector3.new(0, formOffsetY, 0)
+        center = getFormationCenterTarget() + Vector3.new(0, formOffsetY, 0)
     end
     local rot = CFrame.Angles(math.rad(formRotX), math.rad(formRotY), math.rad(formRotZ))
     return center + rot * (pos - center)
 end
 
 
-FLING_SPIN = FLING_SPIN or 1e21
-DEATH_FLING = {power = FLING_SPIN, spinmult = 2e6, spinz = -FLING_SPIN, positive = FLING_SPIN, negative = -FLING_SPIN} -- bout to blowwwwwww
+DEATH_FLING = {power = 1e16, spinmult = 2e6, spinz = -1e16}
 function deathFlingHit(hit, dir, mult)
-    if not (hit and hit.Parent) or flingHitsUs(hit) then return end
-    if typeof(dir) ~= "Vector3" or dir.Magnitude ~= dir.Magnitude then return end
-    if dir.Magnitude < 0.001 then dir = Vector3.new(0, 1, 0) else dir = dir.Unit end
-    local scale = (type(mult) == "number" and mult == mult and mult > 0) and mult or 1
-    if FLING_SPIN <= 0 then return end
-    DEATH_FLING.power = FLING_SPIN
-    DEATH_FLING.spinz = -FLING_SPIN
-    DEATH_FLING.positive = FLING_SPIN
-    DEATH_FLING.negative = -FLING_SPIN
-    local best, bestD = nil, math.huge
-    for _, part in ipairs(selectedParts) do
-        if part and part.Parent and not part.Anchored then
-            local d = (part.Position - hit.Position).Magnitude
-            if d < bestD then best = part; bestD = d end
-        end
-    end
-    if not best then return end
-    pcall(reclaimAssembly, best)
-    pcall(function()
-        local tangent = dir:Cross(Vector3.yAxis)
-        if tangent.Magnitude < 0.001 then tangent = Vector3.xAxis else tangent = tangent.Unit end
-        local v = dir * (DEATH_FLING.power * scale) + tangent * (DEATH_FLING.power * 0.2 * scale)
-        best.AssemblyLinearVelocity = v
-        best.AssemblyAngularVelocity = Vector3.new(
-            tangent.X * DEATH_FLING.spinmult * scale,
-            DEATH_FLING.spinz * scale,
-            tangent.Z * DEATH_FLING.spinmult * scale)
-    end)
+    if not (hit and hit.Parent) then return end
 end
 
 function flingHitsUs(hit)
@@ -11636,25 +10575,7 @@ function flingHitsUs(hit)
 end
 
 local function impactBurst(pos, radius, power)
-    if typeof(pos) ~= "Vector3" or pos.X ~= pos.X then return end
-    radius = (type(radius) == "number" and radius == radius and radius > 0) and radius or 1
-    local seen = {}
-    effectOverlapParams.FilterDescendantsInstances = {LP.Character, workspace.Terrain}
-    local ok, parts = pcall(function() return workspace:GetPartBoundsInRadius(pos, radius, effectOverlapParams) end)
-    if not (ok and type(parts) == "table") then return end
-    local n = 0
-    for _, hit in ipairs(parts) do
-        if n >= 32 then break end
-        if hit and hit.Parent and not seen[hit] and hit:IsA("BasePart") and not hit.Anchored
-            and hit ~= workspace.Terrain and not isSelected(hit) and not isLocalPlayerPart(hit)
-            and not isVelImmune(hit) and not flingHitsUs(hit) then
-            seen[hit] = true
-            n += 1
-            local d = hit.Position - pos
-            d = d.Magnitude > 0.001 and d.Unit or Vector3.new(0, 1, 0)
-            deathFlingHit(hit, d, (type(power) == "number" and power > 0) and math.clamp(power / 300000, 0.25, 8) or 1)
-        end
-    end
+    if not pos then return end
 end
 
 local function gravityWellPull(pos, radius, power)
@@ -11678,10 +10599,11 @@ local function gravityWellPull(pos, radius, power)
             end)
         end
     end
-    effectOverlapParams.FilterDescendantsInstances = {LP.Character, workspace.Terrain}
-    local ok, parts = pcall(function() return workspace:GetPartBoundsInRadius(pos, radius, effectOverlapParams) end)
-    if ok and type(parts) == "table" then
-        for _, obj in ipairs(parts) do drag(obj) end
+    for _, obj in ipairs(workspace:GetChildren()) do
+        drag(obj)
+        if obj:IsA("Model") or obj:IsA("Folder") then
+            for _, child in ipairs(obj:GetChildren()) do drag(child) end
+        end
     end
 end
 
@@ -11750,7 +10672,7 @@ function minigunLand(p, silent)
     end
 end
 
-function stickGunArmParts()
+function stickGunPickTips()
     local cands = {}
     for _, p in ipairs(selectedParts) do
         if p and p.Parent and not p.Anchored and not gunFlying[p] and not stickFaceSet[p] then
@@ -11767,42 +10689,15 @@ function stickGunArmParts()
         end
     end
     table.sort(cands, function(a, b) return a.u > b.u end)
-    local parts = {}
-    for i = 1, #cands do parts[#parts + 1] = cands[i].p end
-    return parts
-end
-function stickGunPickTips()
-    local armParts = stickGunArmParts()
     local tips = {}
-    for i = 1, math.min(2, #armParts) do tips[#tips + 1] = armParts[i] end
+    for i = 1, math.min(2, #cands) do tips[#tips + 1] = cands[i].p end
     return tips
-end
-function stickGunChargeStep()
-    if not stickGunActive or activeMode ~= "Stickman" then return end
-    local want = 1 + math.floor(math.max(0, tick() - (stickGunChargeT0 or tick())) * 2)
-    local have = 0
-    for p in pairs(stickGunCharge) do
-        if p and p.Parent and not gunFlying[p] then have = have + 1 else stickGunCharge[p] = nil end
-    end
-    if have >= want then return end
-    local armParts = stickGunArmParts()
-    for i = 1, #armParts do
-        if have >= want then break end
-        local p = armParts[i]
-        if not stickGunCharge[p] then stickGunCharge[p] = true; have = have + 1 end
-    end
 end
 function stickGunFire(tgt)
     if tick() - (stickGunCool or 0) < 0.5 then return end
-    local tips = {}
-    for p in pairs(stickGunCharge) do
-        if p and p.Parent and not p.Anchored and not gunFlying[p] and not stickFaceSet[p] then tips[#tips + 1] = p end
-    end
-    if #tips == 0 then tips = stickGunPickTips() end
+    local tips = stickGunPickTips()
     if #tips == 0 then return end
     stickGunCool = tick()
-    stickGunCharge = {}
-    stickGunChargeT0 = tick()
     if not tgt or tgt == Vector3.zero then tgt = currentMouseHit end
     for _, p in ipairs(tips) do
         if gunTouchConns[p] then pcall(function() gunTouchConns[p]:Disconnect() end) end
@@ -11855,7 +10750,6 @@ function stickGunLand(p, silent)
 end
 
 function handFlickFire()
-    if handSnapStage ~= "idle" then return end
     if crushStage ~= nil and crushStage ~= "idle" and tick() < (crushUntil or 0) then return end
     if handFlickStage ~= nil and handFlickStage ~= "idle" and tick() < handFlickUntil then return end
     if #selectedParts == 0 then return end
@@ -11973,10 +10867,11 @@ function handFlickBlast()
                 end)
             end
         end
-        effectOverlapParams.FilterDescendantsInstances = {LP.Character, workspace.Terrain}
-        local ok, parts = pcall(function() return workspace:GetPartBoundsInRadius(tgt, 16, effectOverlapParams) end)
-        if ok and type(parts) == "table" then
-            for _, obj in ipairs(parts) do fling(obj) end
+        for _, obj in ipairs(workspace:GetChildren()) do
+            fling(obj)
+            if obj:IsA("Model") or obj:IsA("Folder") then
+                for _, child in ipairs(obj:GetChildren()) do fling(child) end
+            end
         end
 end
 function handSlapSolve()
@@ -11995,7 +10890,6 @@ function handSlapSweep(a, b, rad)
 end
 function handSlapFire()
     if activeMode ~= "Hand" then return end
-    if handSnapStage ~= "idle" then return end
     if #selectedParts == 0 then return end
     if handSlapActive then return end
     if crushStage ~= nil and crushStage ~= "idle" and tick() < (crushUntil or 0) then return end
@@ -12085,197 +10979,7 @@ function handSlapEnd()
     handLastCenter = nil
     handSlapHit = {}
 end
-function handSnapEnd()
-    for p, c in pairs(handSnapConns) do pcall(function() c:Disconnect() end) end
-    handSnapConns = {}
-    handSnapParts = {}
-    handSnapStage = "idle"
-    handSnapT0 = 0
-    handIdleNext = animClock + 2 + math.random() * 2
-end
-function handSnapFire()
-    if activeMode ~= "Hand" then return end
-    if handSnapStage ~= "idle" then return end
-    if #selectedParts == 0 then return end
-    if handGunHeld or handSlapActive then return end
-    if crushStage ~= nil and crushStage ~= "idle" and tick() < (crushUntil or 0) then return end
-    if handFlickStage ~= nil and handFlickStage ~= "idle" and tick() < (handFlickUntil or 0) then return end
-    local total = #selectedParts
-    local palmCount = math.max(1, math.floor(total * 0.35))
-    local candidates = {}
-    for idx, p in ipairs(selectedParts) do
-        if p and p.Parent and not p.Anchored then
-            local rank = handPalmRank and handPalmRank[p]
-            local isPalm = false
-            if rank then
-                isPalm = rank <= palmCount
-            elseif total > 1 then
-                isPalm = ((idx - 1) / (total - 1)) < 0.35
-            else
-                isPalm = true
-            end
-            if isPalm and not handSnapParts[p] then candidates[#candidates + 1] = p end
-        end
-    end
-    if #candidates < 2 then
-        toast("snap needs 2 palm parts", "warn")
-        return
-    end
-    handGesture = 0
-    handGestureAt = animClock
-    handFist = false
-    handBird = false
-    handMousePoint = false
-    handPointReset()
-    handIdleAct = ""
-    handSnapT0 = tick()
-    handSnapStage = "load"
-    for shot = 1, 2 do
-        local pick = table.remove(candidates, math.random(1, #candidates))
-        handSnapParts[pick] = { from = pick.Position, target = currentMouseHit, pending = true }
-        pcall(sethiddenproperty, pick, "NetworkIsSleeping", false)
-        pcall(reclaimAssembly, pick)
-        local fr = getAssemblyRoot(pick)
-        if fr ~= pick then pcall(reclaimAssembly, fr) end
-        handSnapConns[pick] = pick.Touched:Connect(function(hit)
-            if activeMode ~= "Hand" then return end
-            local rec = handSnapParts[pick]
-            if not rec or not rec.active or (rec.stage ~= "fly" and rec.stage ~= "hold") then return end
-            if not hit or not hit.Parent or hit.Anchored then return end
-            if isVelImmune(hit) then return end
-            if hit == workspace.Terrain or hit == pick then return end
-            if isSelected(hit) then return end
-            if isLocalPlayerPart(hit) then return end
-            if flingHitsUs(hit) then return end
-            pcall(function()
-                local d = hit.Position - pick.Position
-                d = d.Magnitude > 0.001 and d.Unit or Vector3.new(0, 1, 0)
-                deathFlingHit(hit, d)
-            end)
-        end)
-    end
-end
-function handSnapTick()
-    if handSnapStage == "idle" and not next(handSnapParts) then return end
-    local now = tick()
-    for p in pairs(handSnapParts) do
-        if not p or not p.Parent or not isSelected(p) then
-            if handSnapConns[p] then pcall(function() handSnapConns[p]:Disconnect() end) end
-            handSnapConns[p] = nil
-            handSnapParts[p] = nil
-        end
-    end
-    if handSnapStage ~= "idle" then
-        local age = now - handSnapT0
-        if handSnapStage == "load" and age >= HAND_SNAP_LOAD then
-            handSnapStage = "strike"
-            handSnapT0 = now
-        elseif handSnapStage == "strike" and age >= HAND_SNAP_STRIKE then
-            handSnapStage = "fly"
-            handSnapT0 = now
-            for p, rec in pairs(handSnapParts) do
-                if rec.pending then
-                    rec.pending = nil
-                    rec.active = true
-                    rec.stage = "fly"
-                    rec.t0 = now
-                    rec.from = p.Position
-                    pcall(sethiddenproperty, p, "NetworkIsSleeping", false)
-                    pcall(reclaimAssembly, p)
-                end
-            end
-        elseif handSnapStage == "fly" and age >= HAND_SNAP_FLY then
-            handSnapStage = "idle"
-            handSnapT0 = 0
-            handIdleNext = animClock + 1.5
-        end
-    end
-    if not next(handSnapParts) and handSnapStage ~= "idle" then
-        handSnapEnd()
-        return
-    end
-    for p, rec in pairs(handSnapParts) do
-        if rec.active then
-            local shotAge = now - rec.t0
-            if rec.stage == "fly" and shotAge >= HAND_SNAP_FLY then
-                rec.stage = "hold"
-                rec.t0 = now
-            elseif rec.stage == "hold" and shotAge >= HAND_SNAP_HOLD then
-                rec.stage = "return"
-                rec.t0 = now
-                if handSnapConns[p] then pcall(function() handSnapConns[p]:Disconnect() end) end
-                handSnapConns[p] = nil
-            elseif rec.stage == "return" and shotAge >= HAND_SNAP_RETURN then
-                if handSnapConns[p] then pcall(function() handSnapConns[p]:Disconnect() end) end
-                handSnapConns[p] = nil
-                handSnapParts[p] = nil
-            end
-        end
-    end
-end
-function handPointReset()
-    handPointHeld = false
-    handPointStretch = 0
-    handPointStretchAt = tick()
-    handPointTapUntil = 0
-    _handPointActiveSnap = nil
-end
-function handPointActive()
-    if _handPointActiveSnap == snapGen then return _handPointActiveVal == true end
-    _handPointActiveSnap = snapGen
-    local now = tick()
-    local on = activeMode == "Hand" and handMousePoint and #selectedParts > 0
-        and not handGunHeld and not handSlapActive and handSnapStage == "idle"
-    if on and handGunRelease and now - handGunRelease < 0.25 then on = false end
-    if on and handFlickStage ~= nil and handFlickStage ~= "idle" and now < (handFlickUntil or 0) then on = false end
-    if on and crushStage ~= nil and crushStage ~= "idle" and now < (crushUntil or 0) then on = false end
-    _handPointActiveVal = on == true
-    return _handPointActiveVal
-end
-function handPointTick()
-    local now = tick()
-    local dt = math.clamp(now - (handPointStretchAt or now), 0, 0.1)
-    handPointStretchAt = now
-    local cur = handPointStretch or 0
-    local want = (handPointActive() and (handPointHeld or now < (handPointTapUntil or 0))) and 1 or 0
-    local rate = want > cur and 18 or 12
-    handPointStretch = cur + (want - cur) * (1 - math.exp(-rate * dt))
-    if not handMousePoint then
-        handPointHeld = false
-        handPointStretch = 0
-    end
-end
-function handIdleTick()
-    local now = tick()
-    local clock = animClock
-    local flickBusy = handFlickStage ~= nil and handFlickStage ~= "idle" and now < (handFlickUntil or 0)
-    local crushBusy = crushStage ~= nil and crushStage ~= "idle" and now < (crushUntil or 0)
-    local canIdle = activeMode == "Hand" and #selectedParts > 0 and handGesture == 0
-        and not handFist and not handBird and not handMousePoint and not handSlapActive
-        and not handGunHeld and not flickBusy and not crushBusy
-        and handSnapStage == "idle" and now >= (handWaveUntil or 0)
-    if not canIdle then
-        handIdleAct = ""
-        handIdleNext = clock + 2 + math.random() * 2
-        return
-    end
-    if handIdleAct == "" and clock >= handIdleNext then
-        if math.random() < 0.5 then
-            handIdleAct = "piano"
-            handIdleDur = 4.6
-        else
-            handIdleAct = "stress"
-            handIdleDur = 4.8
-        end
-        handIdleT0 = clock
-    end
-    if handIdleAct ~= "" and clock - handIdleT0 >= handIdleDur then
-        handIdleAct = ""
-        handIdleNext = clock + 3 + math.random() * 4
-    end
-end
 function crushFire()
-    if handSnapStage ~= "idle" then return end
     if crushStage ~= nil and crushStage ~= "idle" and tick() < (crushUntil or 0) then return end
     if handFlickStage ~= nil and handFlickStage ~= "idle" and tick() < (handFlickUntil or 0) then return end
     if #selectedParts == 0 then return end
@@ -12361,7 +11065,6 @@ function crushBlast()
 end
 function handGunFire()
     if handGunHeld then return end
-    if handSnapStage ~= "idle" then return end
     if #selectedParts == 0 then return end
     handGunHeld = true
     handGunStart = tick()
@@ -12480,7 +11183,7 @@ function dv2PredictedPos()
     return base + lead
 end
 
-ballisticMemo = setmetatable({}, {__mode = "k"}) -- blow tf upppppp yooooo lmaoooooooooooooo explodeeee boooooom
+ballisticMemo = setmetatable({}, {__mode = "k"})
 function partBallistic(part)
     if not (part and part.Parent) then return false end
     local bm = ballisticMemo[part]
@@ -12494,19 +11197,17 @@ function partBallistic(part)
     elseif chainedActive and chainedFired and chainedFired[part] then v = true
     elseif homingTarget and homingTarget.Parent and (tick() < homingEndTime or homingChase) then v = true
     elseif activeMode == "Hollow Porpole" and hpStage == "shot" then v = true
-    elseif activeMode == "Satellite" and satState ~= "idle" then v = true
+    elseif satFired and satFired[part] and tick() - satFired[part] < SAT_TTL then v = true
     elseif lightningFired and lightningFired[part] and tick() - lightningFired[part] < (LIGHTNING_TRAVEL + LIGHTNING_HOLD) then v = true
     elseif activeMode == "Sniper" and sniperTargetPos ~= Vector3.zero and (tick() - sniperFireTime) <= SNIPER_CYCLE then v = true
     elseif scytheState == "swing" then v = true
     elseif activeMode == "Stickman" and stickBeamActive then v = true
     elseif activeMode == "Meteor" and meteorState ~= "idle" then v = true
-    elseif activeMode == "Cage" and cageState ~= "idle" then v = true
     elseif activeMode == "Geyser" and geyserState ~= "idle" then v = true
     elseif activeMode == "Blackhole" then v = true
     elseif gunFlying and gunFlying[part] then v = true
     elseif activeMode == "Hand" and handSpinSet[part] then v = true
     elseif activeMode == "Hand" and handFlickSpin[part] and tick() < handFlickSpin[part] then v = true
-    elseif activeMode == "Hand" and handSnapParts[part] and handSnapParts[part].active then v = true
     elseif activeMode == "Hand" and crushSpinSet[part] and (crushStage == "slam" or crushStage == "grind") then v = true
     elseif activeMode == "Hand" and handSlapActive then v = true
     elseif activeMode == "Stickman" and tick() < stickSlapUntil then v = true
@@ -12514,23 +11215,13 @@ function partBallistic(part)
         local okV, valid = pcall(dv2TargetValid, dv2Target)
         if okV and valid then v = true end
     end
-    if bm then
-        bm.snap = snapGen
-        bm.v = v
-    else
-        ballisticMemo[part] = {snap = snapGen, v = v}
-    end
+    ballisticMemo[part] = {snap = snapGen, v = v}
     return v
 end
 
 local function tickParts()
-    if _G._catDisable and _G._catDisable.tickParts then return end
     local now = tick()
-    if animClockAt == nil then animClockAt = now end
-    local frameDt = math.clamp(now - animClockAt, 0, 0.1)
-    animClockAt = now
-    animClock += frameDt * (animTimeScale or 1)
-    local t = animClock
+    local t = now
     local total = #selectedParts
     local char  = LP.Character
     if total > 0 then
@@ -12558,8 +11249,7 @@ local function tickParts()
                             or railgunFired
                             or chainedActive
                             or (scytheState == "swing")
-                            or (satState ~= "idle")
-                            or (cageState ~= "idle")
+                            or (next(satFired) ~= nil)
                             or (next(lightningFired) ~= nil)
                             or (nowS < blackholeSurgeUntil)
                     end)
@@ -12635,16 +11325,11 @@ local function tickParts()
             end
         end
     end
-    if _G._catProf then _G._catProf._tVoid0 = os.clock() end
     for _, part in ipairs(selectedParts) do
         if part and part.Parent and not part.Anchored then
             local py, vy = nil, 0
-            pcall(function()
-                local pos = part.Position
-                local vel = part.AssemblyLinearVelocity
-                py = pos.Y
-                vy = vel.Y
-            end)
+            pcall(function() py = part.Position.Y end)
+            pcall(function() vy = part.AssemblyLinearVelocity.Y end)
             local below = nil
             local tg0 = partTargets[part]
             if tg0 and tg0.position and py then
@@ -12654,7 +11339,7 @@ local function tickParts()
             local fastFall = (vy < -150 and below and below > 50)
             if fastFall and not deepVoid then
                 if not fallSuspect[part] then fallSuspect[part] = now end
-                fastFall = (now - fallSuspect[part] > 0.12)
+                fastFall = (tick() - fallSuspect[part] > 0.12)
             else
                 fallSuspect[part] = nil
             end
@@ -12674,7 +11359,6 @@ local function tickParts()
             end
         end
     end
-    if _G._catProf then _G._catProf.tickVoid = (os.clock() - (_G._catProf._tVoid0 or os.clock())) * 1000 end
     if cRoot and cRoot.Parent then
         local hy = nil
         pcall(function() hy = cRoot.Position.Y end)
@@ -12770,7 +11454,6 @@ local function tickParts()
             stickLastT = nowT
             if activeMode=="Stickman" then
                 if stickCrawlActive then pcall(stickSpiderTick) end
-                if stickGunActive then stickGunChargeStep() end
                 local fv  = Vector3.new(stickVelSmooth.X, 0, stickVelSmooth.Z)
                 local spd = fv.Magnitude
                 if spd > 0.5 then
@@ -12924,7 +11607,7 @@ local function tickParts()
                     for p, c in pairs(homingTouchConns) do pcall(function() c:Disconnect() end) end
                     homingTouchConns = {}
                 end
-            elseif homingTarget.Parent and now - homingChaseT0 > 6 then
+            elseif homingTarget.Parent and tick() - homingChaseT0 > 6 then
                 homingChase = false
                 homingTarget = nil
                 if homingTouchConns then
@@ -12939,8 +11622,9 @@ local function tickParts()
     end
 
     if activeMode=="Railgun" and total>0 then
+        local now = tick()
         if railgunCharging then
-            if now - railgunChargeStart >= (railgunChargeTime or 1) then
+            if tick() - railgunChargeStart >= (railgunChargeTime or 1) then
                 railgunCharging = false
                 railgunFired = true
                 railgunPhase = "firing"
@@ -12982,7 +11666,7 @@ local function tickParts()
                         end
                     end
                 end
-                if allArrived or now - railgunPhaseStart > 1.5 then
+                if allArrived or tick() - railgunPhaseStart > 1.5 then
                     railgunPhase = "exploding"
                     railgunPhaseStart = now
                 end
@@ -12991,7 +11675,7 @@ local function tickParts()
                     railgunBoomed = true
                     impactBurst(railgunHitPos, 28, 60000)
                 end
-                if now - railgunPhaseStart >= 1.2 then
+                if tick() - railgunPhaseStart >= 1.2 then
                     railgunPhase = "returning"
                     railgunPhaseStart = now
                 end
@@ -13011,7 +11695,7 @@ local function tickParts()
                         end
                     end
                 end
-                if allBack or (now - railgunPhaseStart) >= 2.5 then
+                if allBack or (tick() - railgunPhaseStart) >= 2.5 then
                     railgunFired = false
                     railgunPhase = "idle"
                     railgunHitPos = Vector3.zero
@@ -13041,8 +11725,9 @@ local function tickParts()
     end
 
 
-    if activeMode=="Minigun" and total > 0 then
-        local dt = math.clamp(now - (minigunLastT > 0 and minigunLastT or now), 0, 0.5)
+    if activeMode=="Minigun" and #selectedParts > 0 then
+        local now = tick()
+        local dt = math.clamp(tick() - (minigunLastT > 0 and minigunLastT or tick()), 0, 0.5)
         minigunLastT = now
         for p in pairs(minigunFlying) do
             if not p or not p.Parent or not isSelected(p) then
@@ -13055,12 +11740,12 @@ local function tickParts()
                     local reachDist = math.max(4, p.Size.Magnitude * 1.25)
                     reach = (p.Position - ft).Magnitude < reachDist
                 end
-                if reach or (now - t0) >= MINIGUN_TIMEOUT then
+                if reach or (tick() - t0) >= MINIGUN_TIMEOUT then
                     minigunLand(p, false)
                 end
             end
         end
-        local rig = minigunRig(total, now)
+        local rig = minigunRig(#selectedParts, tick())
         minigunAcc = math.min(minigunAcc + dt * math.max(1, minigunRate), 3)
         while minigunAcc >= 1 do
             minigunAcc -= 1
@@ -13094,38 +11779,40 @@ local function tickParts()
     end
 
 
-    if activeMode=="Satellite" and satState ~= "idle" then
-        local age = now - satStart
-        if satState == "move" then
-            if age >= SAT_MOVE then
-                satState = "blast"
-                satStart = now
+    if activeMode=="Satellite" then
+        local now = tick()
+        for p, fireTime in pairs(satFired) do
+            if p and p.Parent then
+                if (tick() - fireTime) > SAT_TTL
+                    or (p.Position - satTarget).Magnitude < 3 then
+                    satFired[p] = nil
+                    if satTouchConns[p] then
+                        pcall(function() satTouchConns[p]:Disconnect() end)
+                        satTouchConns[p] = nil
+                    end
+                    pcall(reclaimAssembly, p)
+                end
+            else
+                satFired[p] = nil
+                if satTouchConns[p] then
+                    pcall(function() satTouchConns[p]:Disconnect() end)
+                    satTouchConns[p] = nil
+                end
             end
-        elseif satState == "blast" then
-            if age >= SAT_BLAST then
-                satState = "return"
-                satStart = now
-            end
-        elseif satState == "return" and age >= SAT_RETURN then
-            satState = "idle"
-            satTarget = Vector3.zero
-            for _, c in pairs(satTouchConns) do
-                pcall(function() c:Disconnect() end)
-            end
-            satTouchConns = {}
         end
     end
 
 
     if activeMode=="Lightning" then
+        local now = tick()
         if next(lightningFired) and not lightningBoomed
-           and (now - lightningFireTime) >= LIGHTNING_TRAVEL then
+           and (tick() - lightningFireTime) >= LIGHTNING_TRAVEL then
             lightningBoomed = true
             impactBurst(lightningTarget, 34, 900000)
         end
         for p, fireTime in pairs(lightningFired) do
             if p and p.Parent then
-                if (now - fireTime) > LIGHTNING_TRAVEL + LIGHTNING_HOLD then
+                if (tick() - fireTime) > LIGHTNING_TRAVEL + LIGHTNING_HOLD then
                     lightningFired[p] = nil
                     if lightningTouchConns[p] then
                         pcall(function() lightningTouchConns[p]:Disconnect() end)
@@ -13163,7 +11850,7 @@ local function tickParts()
     end
 
     if activeMode=="Sniper" then
-        local age = now - sniperFireTime
+        local age = tick() - sniperFireTime
         if sniperBoomStage < 1 and age >= 0.3 then
             sniperBoomStage = 1
             impactBurst(sniperTargetPos, 30, 250000)
@@ -13211,7 +11898,7 @@ local function tickParts()
             sniperTouchConns = {}
         end
         if now < sniperDampUntil then
-            local sAgeD = now - sniperFireTime
+            local sAgeD = tick() - sniperFireTime
             local sniperFiringD = (sniperTargetPos ~= Vector3.zero and sAgeD >= 0 and sAgeD <= SNIPER_CYCLE)
             for _, p in ipairs(selectedParts) do
                 if p and p.Parent and not p.Anchored then
@@ -13232,7 +11919,7 @@ local function tickParts()
     end
 
     if activeMode=="Boomerang" then
-        if boomerangActive and (now - boomerangStart) >= BOOMERANG_T + 0.1 then
+        if boomerangActive and (tick() - boomerangStart) >= BOOMERANG_T + 0.1 then
             boomerangActive = false
             for p, c in pairs(boomerangConns) do
                 pcall(function() c:Disconnect() end)
@@ -13242,14 +11929,11 @@ local function tickParts()
     end
 
     if activeMode=="Hand" then
-        pcall(handPointTick)
         pcall(handSlapTick)
-        pcall(handSnapTick)
-        pcall(handIdleTick)
     end
 
     if activeMode=="Strike" and strikeState ~= "idle" then
-        local age = now - strikeStart
+        local age = tick() - strikeStart
         if strikeState == "descend" then
             if age >= STRIKE_DESCEND + 0.15 then
                 strikeState = "drill"
@@ -13263,7 +11947,6 @@ local function tickParts()
             end
         elseif strikeState == "return" and age >= STRIKE_RETURN then
             strikeState = "idle"
-            restoreFlingRot()
             if strikeTouchConns then
                 for p, c in pairs(strikeTouchConns) do pcall(function() c:Disconnect() end) end
                 strikeTouchConns = {}
@@ -13271,7 +11954,7 @@ local function tickParts()
         end
     end
     if activeMode=="Meteor" and meteorState ~= "idle" then
-        local age = now - meteorStart
+        local age = tick() - meteorStart
         if meteorState == "ball" then
             if age >= METEOR_BALL then
                 meteorState = "star"
@@ -13314,33 +11997,10 @@ local function tickParts()
             end
         end
     end
-    if activeMode=="Cage" and cageState ~= "idle" then
-        local age = now - cageStart
-        if cageState == "form" then
-            if age >= CAGE_FORM then
-                cageState = "hold"
-                cageStart = now
-            end
-        elseif cageState == "return" and age >= CAGE_RETURN then
-            cageState = "idle"
-            cageTarget = Vector3.zero
-            if cageConns then
-                for p, c in pairs(cageConns) do pcall(function() c:Disconnect() end) end
-                cageConns = {}
-            end
-        end
-    end
     if activeMode=="Geyser" and geyserState ~= "idle" then
-        local age = now - geyserStart
+        local age = tick() - geyserStart
         if geyserState == "stage" then
             if age >= GEYSER_STAGE then
-                local strikeRoot = geyserPlayer and geyserPlayer.Character and geyserPlayer.Character:FindFirstChild("HumanoidRootPart")
-                if strikeRoot and geyserTrackOrigin ~= Vector3.zero and (strikeRoot.Position - geyserTrackOrigin).Magnitude > GEYSER_LEASH then
-                    geyserPlayer = nil
-                    geyserSpot = geyserTrackOrigin
-                    geyserTrackOrigin = Vector3.zero
-                    geyserHoldC = nil
-                end
                 geyserState = "erupt"
                 geyserStart = now
                 if not geyserBoomed then
@@ -13365,26 +12025,15 @@ local function tickParts()
             end
         elseif geyserState == "hold" then
             local done = age >= GEYSER_HOLD
-            if not done then
-                local ch = geyserPlayer and geyserPlayer.Character
+            if not done and geyserPlayer and geyserPlayer.Parent then
+                local ch = geyserPlayer.Character
                 local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
-                local site = geyserHoldC
-                if not hrp then
-                    done = true
-                elseif site == Vector3.zero then
-                    done = true
-                else
-                    local vp = hrp.Position
-                    local dx = vp.X - site.X
-                    local dz = vp.Z - site.Z
-                    local horiz = math.sqrt(dx*dx + dz*dz)
-                    local scYh = math.max(0, formSizeY) / 3
-                    local blastR = formRadius + 5
-                    local topY = site.Y + 28 * scYh + 12
-                    local botY = site.Y - 12
-                    if horiz > blastR or vp.Y > topY or vp.Y < botY then
-                        done = true
-                    end
+                local me = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
+                if hrp and me and (hrp.Position - me.Position).Magnitude > 200 then done = true end
+                if not done and not hrp then done = true end
+                if not done and hrp then
+                    local ref = geyserHoldC or geyserSpot
+                    if ref ~= Vector3.zero and (hrp.Position - ref).Magnitude > 30 then done = true end
                 end
             end
             if done then
@@ -13410,7 +12059,8 @@ local function tickParts()
     end
     if activeMode=="Blackhole" then
         ensureBlackholeConns()
-        if now - blackholePullT >= BH_PULL_EVERY and total > 0 then
+        local now = tick()
+        if tick() - blackholePullT >= BH_PULL_EVERY and #selectedParts > 0 then
             blackholePullT = now
             local c = getFormationCenterTarget() + Vector3.new(0, 4*math.max(0, formSizeY)/3, 0)
             local surge = (now < blackholeSurgeUntil) and 3 or 1
@@ -13424,7 +12074,7 @@ local function tickParts()
 
     if activeMode=="Scythe" then
         if scytheState=="swing" then
-            local sAge = now - scytheStart
+            local sAge = tick() - scytheStart
             if sAge >= SCYTHE_SWING * 2 then
                 scytheState = "idle"
                 for p,c in pairs(scytheConns) do pcall(function() c:Disconnect() end) end
@@ -13507,7 +12157,6 @@ local function tickParts()
     local isCube   = activeMode=="Cube"
     local isStrike = activeMode=="Strike"
     local isMeteor = activeMode=="Meteor"
-    local isCage = activeMode=="Cage"
     local isGeyser = activeMode=="Geyser"
     local isSniper = activeMode=="Sniper"
     local isBoom   = activeMode=="Boomerang"
@@ -13522,25 +12171,14 @@ local function tickParts()
     local isStick = activeMode=="Stickman"
     local isHP = activeMode=="Hollow Porpole"
 local isHandSlap = activeMode=="Hand" and handSlapActive
-    local isHandPoint = activeMode=="Hand" and handPointActive()
-    local stickGrabOverride = (activeMode == "Stickman" and stickGrabActive)
-    local homingHomeBase = nil
-    if isHoming and homingTarget and homingTarget.Parent then
-        pcall(function()
-            homingHomeBase = getFormationCenterTarget() + Vector3.new(0, formOffsetY, 0)
-        end)
-    end
 
     if activeMode == "Stickman" then
-        if stickBodyRankSnap ~= snapGen and (stickRankCount ~= total or now - (stickRankAt or 0) >= 0.2) then
+        if stickBodyRankSnap ~= snapGen then
             stickBodyRankSnap = snapGen
-            stickRankCount = total
-            stickRankAt = now
             pcall(rebuildStickBodyRanks)
         end
     end
 
-    if _G._catProf then _G._catProf._tMain0 = os.clock() end
     for i=#selectedParts,1,-1 do
         local part=selectedParts[i]
         if not part or not part.Parent then
@@ -13581,23 +12219,16 @@ local isHandSlap = activeMode=="Hand" and handSlapActive
             if part.Anchored then
                 if not anchoredNoted[part] then
                     anchoredNoted[part] = true
-                    if now - anchorToastAt > 3 then
-                        anchorToastAt = now
+                    if tick() - anchorToastAt > 3 then
+                        anchorToastAt = tick()
                         toast("part anchored by game - holding selection", "warn")
                     end
                 end
             elseif anchoredNoted[part] then
                 anchoredNoted[part] = nil
             end
-            local ctx = _G._catPartContext[part]
-            if not ctx or ctx.snap ~= snapGen then
-                ctx = {snap = snapGen, ap = getNetAP(part), ao = getNetAO(part), target = partTargets[part]}
-                _G._catPartContext[part] = ctx
-            else
-                ctx.target = partTargets[part]
-            end
-            local isHandSn = activeMode=="Hand" and handSnapParts[part] and handSnapParts[part].active and true or false
             local tgt
+            local stickGrabOverride = (activeMode == "Stickman" and stickGrabActive)
             if frozenTargets[part] and not stickGrabOverride then
                 tgt = frozenTargets[part]
             elseif frozen and not stickGrabOverride then
@@ -13607,19 +12238,15 @@ local isHandSlap = activeMode=="Hand" and handSlapActive
                 end
                 tgt = frozenTargets[part]
             else
-                if isHandSn or isHandPoint then
-                    tgt = getTarget(i, total, part, t)
-                else
-                    tgt = applyFormRot(part, getTarget(i, total, part, t))
-                end
+                tgt = applyFormRot(part, getTarget(i, total, part, t))
             end
 
                 if unfreezeBoost[part] then
-                    if isVelImmune(part) then unfreezeBoost[part] = now end
+                    if isVelImmune(part) then unfreezeBoost[part] = tick() end
                     pcall(sethiddenproperty, part, "NetworkIsSleeping", false)
                     if unfreezeBoost[part] == 0 then
-                        unfreezeBoost[part] = now + 15
-                        unfreezeBoostStart[part] = now
+                        unfreezeBoost[part] = tick() + 15
+                        unfreezeBoostStart[part] = tick()
                         unfreezeT0[part] = nil
                         unfreezeFrom[part] = part.Position
                         pcall(function() part.RootPriority = 127 end)
@@ -13631,7 +12258,7 @@ local isHandSlap = activeMode=="Hand" and handSlapActive
                             part.AssemblyAngularVelocity = Vector3.zero
                         end)
                     end
-                    if now < unfreezeBoost[part] then
+                    if tick() < unfreezeBoost[part] then
                         local anchor = unfreezeFrom[part]
                         if typeof(anchor) ~= "Vector3" then
                             anchor = part.Position
@@ -13640,11 +12267,11 @@ local isHandSlap = activeMode=="Hand" and handSlapActive
                         unfreezeFrom[part] = tgt
                         local wishDist = (tgt - part.Position).Magnitude
                         do
-                            local heldFor = now - (unfreezeBoostStart[part] or now)
+                            local heldFor = tick() - (unfreezeBoostStart[part] or tick())
                             local stayDist = 1e9
                             pcall(function() stayDist = (tgt - part.Position).Magnitude end)
                             if heldFor > 3 and stayDist < 5 then
-                                unfreezeBoost[part] = now
+                                unfreezeBoost[part] = tick()
                             end
                         end
                         pcall(function()
@@ -13665,8 +12292,8 @@ local isHandSlap = activeMode=="Hand" and handSlapActive
                             pcall(sethiddenproperty, part, "NetworkIsSleeping", false)
                         end)
                         local _ownInterval = 0.3
-                        if now - (ownCheckAt[part] or 0) > _ownInterval then
-                            ownCheckAt[part] = now
+                        if tick() - (ownCheckAt[part] or 0) > _ownInterval then
+                            ownCheckAt[part] = tick()
                             local ocf = nil
                             pcall(function() ocf = ensureOwnerCheck() end)
                             local apiDet = ownerApiState()
@@ -13732,7 +12359,7 @@ local isHandSlap = activeMode=="Hand" and handSlapActive
                 end
 
 
-                if isSat and satState ~= "idle" then
+                if isSat and satFired[part] then
                     responsiveness = getMoveResponsiveness(55.0)
                 end
 
@@ -13751,18 +12378,14 @@ local isHandSlap = activeMode=="Hand" and handSlapActive
 
                 if isStrike and strikeState ~= "idle" then
                     responsiveness = getMoveResponsiveness(45)
-                    if strikeState == "return" then
-                        local rot = flingRotSaved[part] or flingRotPending[part]
-                        if rot then targetRotation = rot end
-                    end
-                elseif isStrike and strikeState == "idle" then
+                end
+
+                if isStrike and strikeState == "idle" then
                     responsiveness = getMoveResponsiveness(8)
-                    local rot = flingRotSaved[part] or flingRotPending[part]
-                    if rot then targetRotation = rot end
                 end
 
                 if isSniper then
-                    local sniperAge = now - sniperFireTime
+                    local sniperAge = tick() - sniperFireTime
                     local sniperFiring = (sniperTargetPos ~= Vector3.zero and sniperAge >= 0 and sniperAge <= SNIPER_CYCLE)
                     responsiveness = getMoveResponsiveness(sniperFiring and 40 or 32)
                 end
@@ -13865,7 +12488,7 @@ local isHandSlap = activeMode=="Hand" and handSlapActive
                     if _aoDv then _aoDv.Enabled = false end
                 elseif isHoming then
                     local homingChaseNow = false
-                    if homingChase and homingTarget and homingTarget.Parent and now >= homingEndTime then
+                    if homingChase and homingTarget and homingTarget.Parent and tick() >= homingEndTime then
                         local chD = (homingTarget.Position - part.Position).Magnitude
                         if chD > HOMING_CHASE_DIST then homingChase = false end
                         if chD > 0.05 then homingChaseNow = true end
@@ -13883,7 +12506,7 @@ local isHandSlap = activeMode=="Hand" and handSlapActive
                             (math.random() - 0.5) * 1e16,
                             (math.random() - 0.5) * 1e16,
                             (math.random() - 0.5) * 1e16)
-                    elseif homingTarget and homingTarget.Parent and now < homingEndTime and not homingDone[part] then
+                    elseif homingTarget and homingTarget.Parent and tick() < homingEndTime and not homingDone[part] then
                         local diff = tgt - part.Position
                         local dist = diff.Magnitude
                         if dist > 0.05 then
@@ -13921,9 +12544,7 @@ local isHandSlap = activeMode=="Hand" and handSlapActive
                         local homeTgt = tgt
                         if homingTarget and homingTarget.Parent and homingDone[part] then
                             pcall(function()
-                                if homingHomeBase then
-                                    homeTgt = homingHomeBase + (partOffsets[part] or Vector3.zero) * 0.5
-                                end
+                                homeTgt = getFormationCenterTarget() + Vector3.new(0, formOffsetY, 0) + (partOffsets[part] or Vector3.zero) * 0.5
                             end)
                         end
                         partTargets[part].position = homeTgt
@@ -13966,7 +12587,7 @@ local isHandSlap = activeMode=="Hand" and handSlapActive
                             ap.MaxForce = alignForceFor(part)
                             ap.MaxVelocity = math.huge
                         end
-                        local sAge2 = now - sniperFireTime
+                        local sAge2 = tick() - sniperFireTime
                         local firing2 = (sniperTargetPos ~= Vector3.zero and sAge2 >= 0 and sAge2 <= SNIPER_CYCLE and not sniperCaught)
                         local ao = getNetAO(part)
                         if ao then
@@ -14065,31 +12686,6 @@ local isHandSlap = activeMode=="Hand" and handSlapActive
                             (math.random() - 0.5) * 1e16,
                             (math.random() - 0.5) * 1e16)
                     end)
-                elseif isCage and cageState ~= "idle" then
-                    pcall(function()
-                        local ap = getNetAP(part); if ap then ap.Enabled = true end
-                        local ao = getNetAO(part); if ao then ao.Enabled = false end
-                        if not partTargets[part] then partTargets[part] = {} end
-                        partTargets[part].position = tgt
-                        partTargets[part].rotation = part.CFrame
-                        partTargets[part].responsiveness = getMoveResponsiveness(50)
-                        syncAlignTarget(part, partTargets[part])
-                        part.AssemblyAngularVelocity = Vector3.zero
-                    end)
-                elseif isSat and satState ~= "idle" then
-                    pcall(function()
-                        local ap = getNetAP(part); if ap then ap.Enabled = true end
-                        local ao = getNetAO(part); if ao then ao.Enabled = false end
-                        if not partTargets[part] then partTargets[part] = {} end
-                        partTargets[part].position = tgt
-                        partTargets[part].rotation = part.CFrame
-                        partTargets[part].responsiveness = getMoveResponsiveness(55)
-                        syncAlignTarget(part, partTargets[part])
-                        part.AssemblyAngularVelocity = Vector3.new(
-                            (math.random() - 0.5) * 1e16,
-                            (math.random() - 0.5) * 1e16,
-                            (math.random() - 0.5) * 1e16)
-                    end)
                 elseif isGeyser and geyserState ~= "idle" then
                     pcall(function()
                         local ap = getNetAP(part); if ap then ap.Enabled = true end
@@ -14123,7 +12719,7 @@ local isHandSlap = activeMode=="Hand" and handSlapActive
                 elseif isBarr then
                     pcall(function()
                         local burstAt = barrageBurst[part]
-                        if not (burstAt and now - burstAt < 1.2) then
+                        if not (burstAt and tick() - burstAt < 1.2) then
                             part.AssemblyAngularVelocity = Vector3.new(
                                 (math.random() - 0.5) * 15000,
                                 (math.random() - 0.5) * 15000,
@@ -14168,7 +12764,7 @@ local isHandSlap = activeMode=="Hand" and handSlapActive
                                     end
                                 end)
 
-                                barrageBurst[part] = now
+                                barrageBurst[part] = tick()
 
                                 if barrageTouchConns[part] then
                                     pcall(function() barrageTouchConns[part]:Disconnect() end)
@@ -14181,37 +12777,24 @@ local isHandSlap = activeMode=="Hand" and handSlapActive
                     targetRotation = wallPanelBasis(part) + tgt
                     responsiveness = getMoveResponsiveness(3.8)
                     pcall(function()
+                        part.AssemblyAngularVelocity = Vector3.zero
                         if not partTargets[part] then partTargets[part]={} end
                         partTargets[part].position = tgt
                         partTargets[part].rotation = targetRotation
                         partTargets[part].responsiveness = responsiveness
-                        if not frozenTargets[part] then
-                            syncAlignTarget(part, partTargets[part])
-                            local ap = getNetAP(part)
-                            if ap then ap.MaxForce = alignForceFor(part); ap.MaxVelocity = math.huge; ap.Responsiveness = math.huge; ap.Enabled=true end
-                            local ao = getNetAO(part)
-                            if ao then ao.MaxTorque = alignForceFor(part); ao.MaxAngularVelocity = math.huge; ao.Responsiveness = math.huge; ao.Enabled=true end
-                        end
-                        if partBallistic(part) then return end
-                        local ownedW = false
-                        pcall(function() ownedW = ownedCached(part) end)
-                        if ownedW then
-                            if part.AssemblyAngularVelocity.Magnitude > 0.05 then
-                                part.AssemblyAngularVelocity = Vector3.zero
-                            end
-                            if part.AssemblyLinearVelocity.Magnitude > 0.05 then
-                                part.AssemblyLinearVelocity = Vector3.new(17.5555555,17.5555555,17.5555555)
-                            end
-                            pcall(sethiddenproperty, part, "NetworkIsSleeping", false)
-                        else
-                            if not ownedW then pcall(reclaimAssembly, part) end
-                            local _rrw = snapRoot(part)
-                            if _rrw ~= part then pcall(reclaimAssembly, _rrw) end
-                            pcall(sethiddenproperty, part, "NetworkIsSleeping", false)
-                        end
+                        syncAlignTarget(part, partTargets[part])
+                        local ap = getNetAP(part)
+                        if ap then ap.MaxForce = alignForceFor(part); ap.MaxVelocity = math.huge; ap.Responsiveness = math.huge; ap.Enabled=true end
+                        local ao = getNetAO(part)
+                        if ao then ao.MaxTorque = alignForceFor(part); ao.MaxAngularVelocity = math.huge; ao.Responsiveness = math.huge; ao.Enabled=true end
+                        part.AssemblyLinearVelocity = Vector3.new(17.5555555,17.5555555,17.5555555)
+                        pcall(reclaimAssembly, part)
+                        local _rrw = snapRoot(part)
+                        if _rrw ~= part then pcall(reclaimAssembly, _rrw) end
+                        pcall(sethiddenproperty, part, "NetworkIsSleeping", false)
                     end)
                 elseif isText then
-                    local root = cRoot
+                    local root = char and char:FindFirstChild("HumanoidRootPart")
                     local look0 = root and root.CFrame.LookVector or Vector3.new(0,0,-1)
                     local lookDir = Vector3.new(look0.X, 0, look0.Z)
                     if lookDir.Magnitude < 0.01 then lookDir = Vector3.new(0,0,-1) else lookDir = lookDir.Unit end
@@ -14321,9 +12904,9 @@ local isHandSlap = activeMode=="Hand" and handSlapActive
                         if ap then ap.MaxForce = alignForceFor(part); ap.MaxVelocity = math.huge; ap.Responsiveness = math.huge; ap.Enabled=true end
                         local ao = getNetAO(part)
                         if ao then ao.MaxTorque = alignForceFor(part); ao.MaxAngularVelocity = math.huge; ao.Responsiveness = math.huge; ao.Enabled=true end
-                        if type(netHoldVelocity) == "function" and not (isStick and gunFlying and gunFlying[part]) then
+                        if type(netHoldVelocity) == "function" then
                             part.AssemblyLinearVelocity = netHoldVelocity()
-                        elseif not (isStick and gunFlying and gunFlying[part]) then
+                        else
                             part.AssemblyLinearVelocity = Vector3.new(17.5555555,17.5555555,17.5555555)
                         end
                         pcall(linkNoCollide, part)
@@ -14331,22 +12914,6 @@ local isHandSlap = activeMode=="Hand" and handSlapActive
                         local _rrb = snapRoot(part)
                         if _rrb ~= part then pcall(reclaimAssembly, _rrb) end
                         pcall(sethiddenproperty, part, "NetworkIsSleeping", false)
-                    end)
-                elseif isHandSn then
-                    pcall(function()
-                        local AP = getNetAP(part)
-                        if AP then AP.Enabled = true; AP.MaxForce = alignForceFor(part); AP.MaxVelocity = math.huge end
-                        if not partTargets[part] then partTargets[part] = {} end
-                        partTargets[part].position = tgt
-                        partTargets[part].responsiveness = getMoveResponsiveness(200)
-                        syncAlignTarget(part, partTargets[part])
-                        local AO = getNetAO(part)
-                        if AO then AO.Enabled = false end
-                        local sn1 = (i % 2 == 0) and 1 or -1
-                        local sn2 = (i % 3 == 0) and -1 or 1
-                        local sn3 = (i % 5 == 0) and -1 or 1
-                        part.AssemblyAngularVelocity = Vector3.new(sn1 * 1e16, sn2 * 1e16, sn3 * 1e16)
-                        part.AssemblyLinearVelocity = netHoldVelocity()
                     end)
                 elseif isHandSlap then
                     pcall(function()
@@ -14394,7 +12961,7 @@ local isHandSlap = activeMode=="Hand" and handSlapActive
                         local bias = bd * (HP_BEAM_SPD * 0.25)
                         if prev and typeof(prev) == "Vector3" then
                             local mv = tgt - prev
-                            local dtv = math.clamp(now - (hpPartPrevT or 0), 0.008, 0.25)
+                            local dtv = math.clamp(tick() - (hpPartPrevT or 0), 0.008, 0.25)
                             if mv.Magnitude > 0.0001 then
                                 part.AssemblyLinearVelocity = (mv / dtv) + bias
                             else
@@ -14403,7 +12970,7 @@ local isHandSlap = activeMode=="Hand" and handSlapActive
                         else
                             part.AssemblyLinearVelocity = bias
                         end
-                        hpPartPrevT = now
+                        hpPartPrevT = tick()
                         part.AssemblyAngularVelocity = Vector3.new(
                             (math.random() - 0.5) * 1e16,
                             (math.random() - 0.5) * 1e16,
@@ -14426,8 +12993,7 @@ local isHandSlap = activeMode=="Hand" and handSlapActive
                     end)
                 else
                     pcall(function()
-                        local ballistic = partBallistic(part)
-                        if not ballistic then
+                        if not partBallistic(part) then
                                 part.AssemblyAngularVelocity = Vector3.zero
                         end
                         if not partTargets[part] then partTargets[part]={} end
@@ -14440,13 +13006,13 @@ local isHandSlap = activeMode=="Hand" and handSlapActive
                             partTargets[part].rotResponsiveness = nil
                         end
                         syncAlignTarget(part, partTargets[part])
-                        if not ballistic then
+                        if not partBallistic(part) then
                             pcall(reclaimAssembly, part)
                             local _rrx = snapRoot(part)
                             if _rrx ~= part then pcall(reclaimAssembly, _rrx) end
                             pcall(sethiddenproperty, part, "NetworkIsSleeping", false)
                         end
-                        if handSpinSet[part] or (handFlickSpin[part] and now < handFlickSpin[part]) or (crushSpinSet[part] and (crushStage == "slam" or crushStage == "grind")) then
+                        if handSpinSet[part] or (handFlickSpin[part] and tick() < handFlickSpin[part]) or (crushSpinSet[part] and (crushStage == "slam" or crushStage == "grind")) then
                             local aoH = getNetAO(part)
                             if frozenTargets[part] or frozen then
                                 if aoH then aoH.Enabled = true end
@@ -14459,14 +13025,13 @@ local isHandSlap = activeMode=="Hand" and handSlapActive
                                 part.AssemblyAngularVelocity = Vector3.new(s1 * 1e16, s2 * 1e16, s3 * 1e16)
                             end
                         end
-                        if isStick and part.Parent and not part.Anchored and not (gunFlying and gunFlying[part]) then
+                        if isStick and part.Parent and not part.Anchored then
                             part.AssemblyLinearVelocity = Vector3.new(17.5555555, 17.5555555, 17.5555555)
                         end
                     end)
                 end
             end
         end
-    if _G._catProf then _G._catProf.tickMain = (os.clock() - (_G._catProf._tMain0 or os.clock())) * 1000 end
 end
 
 
@@ -14869,7 +13434,7 @@ do function unloadScript()
     frozenTargets = {}
     assemblyExtras = {}
     pcall(function() settings().Physics.AllowSleep = true end)
-    pcall(function() sethiddenproperty(LP, "SimulationRadius", math.huge) end)
+    pcall(function() sethiddenproperty(LP, "SimulationRadius", _catOrigSimRadius or math.huge) end)
     if NX.dead then
         pcall(function() if ScreenGui and ScreenGui.Parent then ScreenGui:Destroy() end end)
         pcall(function() if EspScreenGui and EspScreenGui.Parent then EspScreenGui:Destroy() end end)
@@ -14881,8 +13446,6 @@ do function unloadScript()
     stickGrabActive = false
     stickBeamActive = false
     stickGunActive = false
-    stickGunCharge = {}
-    stickHeliActive = false
     for p in pairs(gunFlying) do stickGunLand(p, true) end
     gunTouchConns = {}
     stickDanceActive = false
@@ -14895,14 +13458,7 @@ do function unloadScript()
     handFist = false
     handBird = false
     handGesture = 0
-    handGestureAt = 0
-    handIdleAct = ""
-    handIdleT0 = 0
-    handIdleDur = 0
-    handIdleNext = 0
-    pcall(handSnapEnd)
     handMousePoint = false
-    handPointReset()
     handWaveUntil = 0
     handWaveStart = 0
     handGunUntil = 0
@@ -15301,28 +13857,10 @@ end
 
 
 function mkSlider(parent,ltext,lo,hi,def,order,onChange,step,accent)
-    local isLog = (ltext == "Fling Spin" and lo == 0 and hi == 9e22)
-    local function ratioFromValue(value)
-        if isLog then
-            if value <= 0 then return 0 end
-            return math.clamp((math.log(value) - math.log(2)) / (math.log(hi) - math.log(2)), 0, 1)
-        end
-        return (value - lo) / (hi - lo)
-    end
-    local function valueFromRatio(ratio)
-        ratio = math.clamp(ratio, 0, 1)
-        if isLog then
-            if ratio <= 0 then return lo end
-            return math.exp(math.log(2) + (math.log(hi) - math.log(2)) * ratio)
-        end
-        return lo + (hi - lo) * ratio
-    end
     local function formatValue(value)
-        if ltext == "Fling Spin" then return string.format("%.17g", value) end
         if step and step < 1 then
             return string.format("%.1f", value)
         end
-        if value >= 1e9 then return string.format("%.6g", value) end
         return tostring(value)
     end
     local wrap=mkF({Size=UDim2.new(1,0,0,42),BackgroundColor3=PAL.SURFACE,LayoutOrder=order},parent)
@@ -15340,9 +13878,9 @@ function mkSlider(parent,ltext,lo,hi,def,order,onChange,step,accent)
     valBox.ClearTextOnFocus=false; valBox.Text=formatValue(def)
     stampGui(valBox); valBox.Parent=wrap
     local track=mkF({Size=UDim2.new(1,-16,0,6),Position=UDim2.new(0,8,0,28),
-        BackgroundColor3=ltext == "Fling Spin" and Color3.new(0,0,0) or PAL.BORDER},wrap)
+        BackgroundColor3=PAL.BORDER},wrap)
     corner(track,3)
-    local r0 = ratioFromValue(def)
+    local r0=(def-lo)/(hi-lo)
     local fill=mkF({Size=UDim2.new(r0,0,1,0),BackgroundColor3=accent or PAL.ACC},track); corner(fill,3)
     FX.gradBind(fill)
     fill.BackgroundColor3=(accent or PAL.ACC):Lerp(Color3.new(0,0,0),math.clamp(r0,0,1)*0.6)
@@ -15372,7 +13910,7 @@ function mkSlider(parent,ltext,lo,hi,def,order,onChange,step,accent)
     badge.Parent=track
     corner(badge,4)
     FX.gradPut(badge, FX.sheenSeq(PAL.SURFACE), 90)
-    local trackIdle = ltext == "Fling Spin" and Color3.new(0,0,0) or PAL.BORDER
+    local trackIdle = PAL.BORDER
     local function trackHover(on)
         track.BackgroundColor3 = on and trackIdle:Lerp(PAL.ACC2, 0.45) or trackIdle
     end
@@ -15395,7 +13933,6 @@ function mkSlider(parent,ltext,lo,hi,def,order,onChange,step,accent)
     local typing=false
     local function roundVal(raw)
         local isF=(hi-lo)<=5
-        if ltext == "Fling Spin" then return math.clamp(raw,lo,hi) end
         if step then
             local v=lo+math.floor((raw-lo)/step+0.5)*step
             return math.clamp(v,lo,hi)
@@ -15404,7 +13941,7 @@ function mkSlider(parent,ltext,lo,hi,def,order,onChange,step,accent)
         end
     end
     local function showVal(val, skipBox)
-        local valueRatio = ratioFromValue(val)
+        local valueRatio=(val-lo)/(hi-lo)
         fill.Size=UDim2.new(valueRatio,0,1,0)
         fill.BackgroundColor3=(accent or PAL.ACC):Lerp(Color3.new(0,0,0),math.clamp(valueRatio,0,1)*0.6)
         local ts=thumb.Size.X.Offset
@@ -15419,11 +13956,7 @@ function mkSlider(parent,ltext,lo,hi,def,order,onChange,step,accent)
     local function resetSlider()
         sl = false
         lastMouseX = nil
-        if isLog then
-            showVal(math.clamp(def,lo,hi))
-        else
-            showVal(roundVal(math.clamp(def,lo,hi)))
-        end
+        showVal(roundVal(math.clamp(def,lo,hi)))
     end
     local resetGuard = false
     local function tryReset(i)
@@ -15441,13 +13974,7 @@ function mkSlider(parent,ltext,lo,hi,def,order,onChange,step,accent)
         typing=false
         if enterPressed then
             local n=tonumber(valBox.Text)
-            if n then
-                if isLog then
-                    showVal(math.clamp(n, lo, hi))
-                else
-                    showVal(roundVal(math.clamp(n,lo,hi)))
-                end
-            end
+            if n then showVal(roundVal(math.clamp(n,lo,hi))) end
         end
         valBox.Text=formatValue(lastValue)
     end)
@@ -15471,17 +13998,12 @@ function mkSlider(parent,ltext,lo,hi,def,order,onChange,step,accent)
         return math.clamp((px-ap.X)/as.X,0,1)
     end
     local function valAtX(px)
-        if isLog then
-            return valueFromRatio(ratioAtX(px))
-        end
         return roundVal(lo+(hi-lo)*ratioAtX(px))
     end
     reg(UserInputService.InputChanged:Connect(function(i)
         if not sl or (i.UserInputType~=Enum.UserInputType.MouseMovement and i.UserInputType~=Enum.UserInputType.Touch) then return end
         local val
-        if isLog then
-            val = valueFromRatio(ratioAtX(i.Position.X))
-        elseif step and (UserInputService:IsKeyDown(Enum.KeyCode.LeftShift)
+        if step and (UserInputService:IsKeyDown(Enum.KeyCode.LeftShift)
             or UserInputService:IsKeyDown(Enum.KeyCode.RightShift)) then
             local deltaX=i.Position.X-(lastMouseX or i.Position.X)
             val=math.clamp(lastValue+deltaX*step,lo,hi)
@@ -15502,15 +14024,11 @@ function mkSlider(parent,ltext,lo,hi,def,order,onChange,step,accent)
     end)
     local lastLblTap = 0
     lbl.InputBegan:Connect(function(i)
-        if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+        if i.UserInputType == Enum.UserInputType.MouseButton1 then
             local now = tick()
             if now - lastLblTap < 0.35 then
                 lastLblTap = 0
-                if isLog then
-                    showVal(math.clamp(def,lo,hi))
-                else
-                    showVal(roundVal(def))
-                end
+                showVal(roundVal(def))
             else
                 lastLblTap = now
             end
@@ -15773,7 +14291,7 @@ function buildTitleBar(Main, MINI)
         Text="Catalyst!",TextColor3=PAL.T1,TextSize=13,Font=Enum.Font.GothamBold,
         TextXAlignment=Enum.TextXAlignment.Left,ZIndex=GUI.Z+2},TBar)
     mkL({Size=UDim2.new(1,-170,1,0),Position=UDim2.new(0,90,0,0),
-        Text="magic edition.",TextColor3=Color3.fromRGB(240,240,240),TextSize=10,Font=Enum.Font.Gotham,
+        Text="witness edition.",TextColor3=Color3.fromRGB(240,240,240),TextSize=10,Font=Enum.Font.Gotham,
         TextXAlignment=Enum.TextXAlignment.Left,ZIndex=GUI.Z+2},TBar)
 
     local glow=mkL({Size=UDim2.new(1,-80,1,0),Position=UDim2.new(0,12,0,0),
@@ -15796,25 +14314,20 @@ function buildTitleBar(Main, MINI)
 end
 
 function setupDrag(Main, TBar)
-    local dragging,dStart,dOrigin,dInput=false,nil,nil,nil
+    local dragging,dStart,dOrigin=false,nil,nil
     reg(TBar.InputBegan:Connect(function(inp)
         if inp.UserInputType==Enum.UserInputType.MouseButton1 or inp.UserInputType==Enum.UserInputType.Touch or (vrEnabled and inp.UserInputType==Enum.UserInputType.Gamepad1) then
-            dragging=true; dStart=inp.Position; dOrigin=Main.Position; dInput=inp
+            dragging=true; dStart=inp.Position; dOrigin=Main.Position
         end
     end))
     reg(UserInputService.InputChanged:Connect(function(inp)
-        if not dragging then return end
-        if (inp.UserInputType==Enum.UserInputType.Touch and inp==dInput)
-            or inp.UserInputType==Enum.UserInputType.MouseMovement
-            or (vrEnabled and inp.UserInputType==Enum.UserInputType.Gamepad1) then
+        if dragging and (inp.UserInputType==Enum.UserInputType.MouseMovement or inp.UserInputType==Enum.UserInputType.Touch or (vrEnabled and inp.UserInputType==Enum.UserInputType.Gamepad1)) then
             local d=inp.Position-dStart
             Main.Position=UDim2.new(dOrigin.X.Scale,dOrigin.X.Offset+d.X,dOrigin.Y.Scale,dOrigin.Y.Offset+d.Y)
         end
     end))
     reg(UserInputService.InputEnded:Connect(function(inp)
-        if inp==dInput or (dInput and dInput.UserInputType~=Enum.UserInputType.Touch and (inp.UserInputType==Enum.UserInputType.MouseButton1 or inp.UserInputType==Enum.UserInputType.Touch)) then
-            dragging=false; dInput=nil
-        end
+        if inp.UserInputType==Enum.UserInputType.MouseButton1 or inp.UserInputType==Enum.UserInputType.Touch then dragging=false end
     end))
 end
 
@@ -15911,18 +14424,8 @@ function buildMainFrame()
         Main.AnchorPoint = Vector2.new(0.5, 0.5)
         Main.Position = UDim2.new(0.5, 0, 0.5, 0)
         local uiScale = Instance.new("UIScale")
+        uiScale.Scale = 0.65 -- Adjust this number (e.g. 0.5 to 0.8) to make it smaller or larger on mobile
         uiScale.Parent = Main
-        local function fitMobileUI()
-            local cam = workspace.CurrentCamera
-            local vp = cam and cam.ViewportSize
-            if not vp or vp.X <= 0 or vp.Y <= 0 then return end
-            local pad = 12
-            uiScale.Scale = math.clamp(math.min((vp.X - pad*2)/W, (vp.Y - pad*2)/H), 0.5, 1)
-        end
-        fitMobileUI()
-        pcall(function()
-            reg(workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fitMobileUI))
-        end)
     end
     local shdw=mkF({Size=UDim2.new(1,10,1,10),Position=UDim2.new(0,-5,0,5),
         BackgroundColor3=Color3.new(0,0,0),BackgroundTransparency=0.58,ZIndex=GUI.Z-1},Main)
@@ -15962,19 +14465,9 @@ function buildMainFrame()
         end
     end)    corner(Foot,8)
     mkF({Size=UDim2.new(1,0,0,10),Position=UDim2.new(0,0,0,0),BackgroundColor3=PAL.TBAR,ZIndex=GUI.Z+1},Foot)
-    local footLbl=mkL({Size=UDim2.new(1,-112,1,0),Position=UDim2.new(0,8,0,0),
+    local footLbl=mkL({Size=UDim2.new(1,-16,1,0),Position=UDim2.new(0,8,0,0),
         Text="ready",TextColor3=PAL.T3,TextSize=10,Font=Enum.Font.Gotham,
         TextXAlignment=Enum.TextXAlignment.Left,ZIndex=GUI.Z+2},Foot)
-    local discordBtn=mkB({Name="DiscordBtn",Size=UDim2.new(0,96,0,18),Position=UDim2.new(1,-104,0,1),
-        BackgroundColor3=Color3.fromRGB(88,101,242),Text="Discord",TextColor3=Color3.new(1,1,1),
-        TextSize=10,Font=Enum.Font.GothamBold,ZIndex=GUI.Z+2},Foot)
-    discordBtn:SetAttribute("NoKeybind", true)
-    discordBtn.MouseButton1Click:Connect(function()
-        local ok = pcall(function() setclipboard("https://discord.gg/NkfU2eSgC") end)
-        pcall(function()
-            toast(ok and "discord invite copied" or "setclipboard unavailable", ok and "ok" or "warn")
-        end)
-    end)
     local footAcc, footFps = 0, 60
     reg(RunService.RenderStepped:Connect(function(dt)
         if dt and dt > 0 then footFps = footFps*0.95 + (1/math.max(dt, 1e-4))*0.05 end
@@ -16615,7 +15108,7 @@ function buildPartsPanel(Cont, mPanels)
 
     local function buildOwnershipSection(selP)
         mkDiv(selP,12)
-        mkSec("OWNERSHIP", selP, 13) --LULA PT 13!!!! AAAAAAA!!!!
+        mkSec("OWNERSHIP", selP, 13)
 
         local fakeColBtn=mkToggleBtn({Size=UDim2.new(1,0,0,28),BackgroundColor3=PAL.B_DEF,
             Text="Fake Collisions: OFF",TextColor3=PAL.T1,TextSize=11,Font=Enum.Font.Gotham,LayoutOrder=16},selP,
@@ -16678,22 +15171,15 @@ function buildPartsPanel(Cont, mPanels)
             Tornado="red", Ring="blue", Orbit="yellow", Spiral="blue", Wave="blue", Halo="green",
             Drone="blue", DroneV2="red", Shield="green", Comet="blue", Wall="green",
             Draw="blue", Beam="blue", Sphere="blue", Vortex="red", DNA="yellow", Pulse="blue", Grid="blue", Cube="green",
-            Scatter="blue", Star="yellow", Pendulum="yellow", Rain="blue", Galaxy="yellow", Blackhole="red", Infinity="yellow", Blender="red", Cross="blue", Emblem="yellow",
+            Scatter="blue", Star="yellow", Pendulum="yellow", Rain="blue", Galaxy="yellow", Blackhole="red", Lemniscate="yellow", Blender="red",
             Crown="green", Swarm="blue", Minigun="red", Satellite="red",
             Seek="blue", Stickman="black", Slinky="blue", Fountain="blue", Bounce="blue", Ripple="blue", Juggle="blue", Constellation="yellow",
             Rose="yellow", OrbitSin="yellow", Liss="yellow", Swing="blue", Aura="green", Homing="red", Railgun="red", Barrage="red",
             Sinewave="yellow", Heart="green", Wings="green", Tree="yellow", ["Hollow Porpole"]="red", Tesseract="yellow", Atom="yellow", Lightning="red",
-            Sniper="red", Bridge="green", Strike="red", Meteor="red", Geyser="red", Boomerang="red", Cage="green", Pulsar="yellow", Lotus="yellow",
+            Sniper="red", Bridge="green", Strike="red", Meteor="red", Geyser="red", Boomerang="red",
             Text="green", Scythe="red", Pentagram="green",
             Chained="red", Knot="yellow", Mobius="yellow", Gyro="yellow", RoseV2="yellow", Hand="black", Eye="green", Face="green", Attractor="yellow", -- penisdingalingswingmode = "pink"
         }
-		-- colouring, this isnt necessary but it makes your mode button coloured accordingly, blue is default if you dont set its colour here
-		--[[
-		blue = normal
-		yellow = complex math
-		green = formation target ignored
-		red = flingy
-		black = moveset                                                                                                                                                                                                                                                                                                                                                                                                                                 ]]
         local CAT_COL = {
             red    = {bg=Color3.fromRGB(62,16,17), bgOn=Color3.fromRGB(132,22,23), tx=Color3.fromRGB(202,88,88)},
             blue   = {bg=Color3.fromRGB(19,25,59), bgOn=Color3.fromRGB(35,62,131), tx=Color3.fromRGB(110,144,216)},
@@ -16701,7 +15187,7 @@ function buildPartsPanel(Cont, mPanels)
             yellow = {bg=Color3.fromRGB(54,46,11), bgOn=Color3.fromRGB(137,120,22), tx=Color3.fromRGB(206,186,90)},
             black  = {bg=Color3.fromRGB(20,14,16), bgOn=Color3.fromRGB(58,40,44), tx=Color3.fromRGB(152,138,140)},
         }
-        local MODE_DESC = { -- descriptionszszszsz
+        local MODE_DESC = {
             Mouse="Mouse\nTarget: Formation Target (default Mouse) - change in Modes > Formation Target\nParts cluster around Target plus offset*2.5 + up 1*scY\nControls: Move Target (move mouse by default, or set Formation Target to Player/ClosestNPC/ClickArea/Anchor/ClickedPlayer)\nLook: every part hovers near the Target point plus its own small saved offset (spread x2.5), floating 1 stud up\nMath: pos = Target + offset*2.5",
             Tornado="Tornado\nTarget: Formation Target - 6-band helical column with skirt, height = ceil(total/6)*2.2*scY\nControls: Move Target\nLook: parts split into 6 vertical bands that spin around the Target at tornadoSpeed (higher bands spin slower); each band sits 2.2 studs above the last, radius shrinks with height, bottom band flares into a wide skirt\nMath: band=(idx-1)%6 h=floor((idx-1)/6)*2.2*scY hf=h/totalH spin=band/6*2pi+t*tornadoSpeed*(1.25-hf*0.5) r=(3+sin)*rMax*(1-0.55*hf)*skirt",
             Ring="Ring\nTarget: Formation Target - single horizontal ring (0X 0Z = tight hover ball, Y sets height)\nControls: Move Target\nLook: parts spread evenly on one flat circle sized by X/Z only, circling slowly at fixed height\nMath: r=formRadius*rMax a=angle+t*1 y=max(1.5*scY,1.5) min radius 2",
@@ -16718,7 +15204,7 @@ function buildPartsPanel(Cont, mPanels)
             Beam="Beam\nTarget: Line from Player to Formation Target - double helix\nControls: Move Target (beam follows)\nLook: parts form two intertwined spirals stretching from above you to the Target, more twists on long beams, bulging in the middle\nMath: start=rp+2*scY dir=Target-start dist=|dir| strand 0/1 turns=max(dist/6,2) aa=ratio*turns*2pi+t*6+strand*pi r=0.6+0.9*sin(ratio*pi)",
             Sphere="Sphere\nTarget: Formation Target - ball, squashed flat 0.28x vertically\nControls: Move Target\nLook: parts spread evenly over a ball around the Target (sunflower-seed math), slowly rotating; size follows formRadius per axis\nMath: yLatScale 0.28 rx=formRadius*scX ry=formRadius*scY rz=formRadius*scZ pos=Target+ sinY*cos(theta+t*0.4)*rx etc y=cosY*ry*0.28",
             Vortex="Vortex\nTarget: Formation Target - inverted tornado (narrowing upward)\nControls: Move Target\nLook: like Tornado upside-down - 6 spinning bands stacked from the Target up 14 studs, each higher band narrower, bands below the Target get clamped to it\nMath: spin=band/6*2pi -t*tornadoSpeed*2 r=(1+h/maxR*0.35)*maxR y=Target.Y+14*scY-h clamped",
-            DNA="DNA\nTarget: Formation Target - double helix vertical 12*scY tall\nControls: Move Target\nLook: parts split into 2 strands winding 1-3 full turns (by part count) around each other over 12 studs tall, slowly rotating as one\nMath: strand (idx%2) strandN=ceil/floor(total/2) pr=pos/(strandN-1) turns=clamp(floor(strandN/5),1,3) a=pr*turns*2pi+t*1.6+strand*pi r=3*scR h=pr*12*scY",
+            DNA="DNA\nTarget: Formation Target - double helix vertical 12*scY tall\nControls: Move Target\nLook: parts split into 2 strands winding 3 full turns around each other over 12 studs tall, slowly rotating as one\nMath: strand (idx%2) pr=pos/2 a=pr*3*2pi+t*1.6+strand*pi r=3*scR h=pr*12*scY",
             Pulse="Pulse\nTarget: Formation Target - expanding/contracting ring\nControls: Auto pulse\nLook: parts sit on one flat ring that breathes in and out (about half size each way) while slowly rotating, bobbing with the pulse\nMath: pulseR=formRadius*(1+sin(t*6)*0.45)*maxSc a=angle y=2*scY+sin(t*6)*0.5",
             Grid="Grid\nTarget: Formation Target - flat grid at Target y+4*scY\nControls: Move Target\nLook: parts snap into a flat checkerboard grid floating above the Target, spaced by part width + wallGap\nMath: cols=ceil(sqrt(total)) col=(idx%cols)-(cols-1)/2 row=floor(idx/cols) spacing=part.Size.X+wallGap",
             Cube="Cube\nTarget: Formation Target + 3*scY up, rotating cube edges\nControls: Move Target (cube follows)\nLook: parts spread evenly along the 12 edges of a wireframe cube (shared out when many parts), the whole cube slowly tumbles; half-size is formRadius (min 2), Y slider matches X/Z strength\nMath: 8 verts -1/1, 12 edges, perEdge=ceil(total/12) tEdge lerp, half=max(formRadius,2) rot Angles(t*0.45,t*0.32)",
@@ -16728,14 +15214,14 @@ function buildPartsPanel(Cont, mPanels)
             Rain="Rain\nTarget: Formation Target X/Z, Y is falling loop to ground\nControls: Move Target X/Z\nLook: parts endlessly rain down from 14 studs above the Target and loop back to the top on hitting the ground (real ground height detection)\nMath: topY=Target.Y+14*scY floorY=getGroundYAt(x,z) dropHeight=top-floor fall=(t*38+phase)%dropHeight y=top-fall",
             Galaxy="Galaxy\nTarget: Formation Target - 3-arm spiral\nControls: Move Target\nLook: parts wind along 3 spiral arms from center outward (2.5 turns total), the whole galaxy rotates and each arm gently tilts up/down\nMath: arm=(idx-1)%3 ar=posInArm/(perArm-1) spiral=arm/3*2pi+ar*2.5pi+t*0.8 r=ar*formRadius*2 tilt sin*0.35*scY",
             Blackhole="Blackhole\nTarget: Formation Target - dense core + event-horizon ring\nControls: Move Target, click to surge (2x spin, harder pull for 1s)\nLook: three-fifths of the parts tile a spinning shell one-third the Sphere radius, auto-widened to fit chunky parts, while the rest race a tumbling horizon ring around it; every part tumbles at 1e16 with orientation off, touch flings by contact, and the well drags loose parts in at capped speed every 0.12s\nMath: core R=max(formRadius*2/3, 0.6avg*sqrt(n)) Sphere fibonacci + 0.28 flat like Sphere + yaw ring 2R a=u*2pi+t*3.2 tilt 0.35 plane tumble Angles(t*0.55,0,t*0.4)",
-            Infinity="Infinity\nTarget: Formation Target, or Player/ClickedPlayer orientation when selected\nControls: Move Target, face the desired direction for player formation targets\nLook: parts flow continuously around a flat sideways infinity outline; player-based targets angle the infinity with the character while other targets keep it flat\nMath: phase=ratio*2pi+t*1.3 denom=1+sin(phase)^2 x=a*cos/denom z=a*sin*cos/denom",            Cross="Cross\nTarget: Formation Target, or Player/ClickedPlayer orientation when selected\nControls: Move Target\nLook: parts flow around a thick outlined cross; player-based targets face the character while other targets stay flat\nMath: phase=ratio*2pi+t*1.15 alternating horizontal and vertical outline segments",            Emblem="Emblem\nTarget: Formation Target\nControls: Move Target\nLook: a flat unicursal Bowen knot single continuous four loop interlace with central void\nMath: bx=sin(3a)+0.35*sin(a) bz=cos(3a)-0.35*cos(a) rotated 45deg a=ratio*2pi+t*0.4 all flat horizontal",
+            Lemniscate="Lemniscate\nTarget: Formation Target - figure-8 infinity\nControls: Move Target\nLook: parts ride a sideways figure-8 loop around the Target, size from formRadius, floating with a gentle vertical bob\nMath: phase=ratio*2pi+t*1.3 denom=1+sin(phase)^2 a=formRadius*1.6*scR x=a*cos/denom z=a*sin*cos/denom y=sin*0.55*scY",
             Blender="Blender\nTarget: Formation Target - random axis spin per offset\nControls: Move Target\nLook: parts swarm a ball around the Target, each tumbling on its own pseudo-random tilt axis at its own speed; radius from formRadius\nMath: axis=sin(off*3.14) spd=5.6+idx%7*0.25 r=formRadius*maxR pos=Target+up 3*scY + p1*cos* r + p2*sin*r",
             Crown="Crown\nTarget: Around Player (rp) - spiked ring + inner ring\nControls: Auto around you\nLook: parts form two rings above your head that slowly turn - an outer ring with every other part spiked outward, plus a smaller flat inner ring\nMath: isSpike=(idx%2==0) a=spoke*2pi+t*0.24 r=formRadius outer 2x inner 0.65 y 10*scY /7*scY",
             Swarm="Swarm\nTarget: Formation Target - wander + jitter\nControls: Move Target\nLook: parts drift in slow irregular wandering loops around the Target with a fast angry buzz layered on top; every part has its own permanently irregular rates, so the cloud never repeats and never visibly syncs\nMath: 2-octave value noise wander *formRadius + 1-octave value noise buzz at 9-12x the wander rate",
             Minigun="Minigun\nRotary barrels fire streams at Formation Target\nControls: Auto cycles barrels, MG Fire Rate shots/sec, MG Spread cone\nLook: parts arrange as spinning gun barrels on a ring that take turns spitting streams at the Target, feed lines trailing behind each muzzle\nMath: B=2-5 barrels on rotating ring, feed lines behind muzzle, 0.22s flights, contact-only fling with no victim velocity writes",
-            Satellite="Satellite\nTarget: High orbit 14*scY around player, on click the ring moves above the clicked spot and drills a DNA double helix down through it\nControls: Click to set satTarget (mouse)\nLook: parts idle in a high ring far above you; on click the whole ring slides over the clicked spot and twists into a spinning double helix, then drills straight down through the spot in a tighter double helix at high speed, tumbling at 1e16, before flying home\nMath: idle ring 3.5*scX min 2 high 14*scY, move 0.45s ease into the helix, helix uses the DNA math (2 strands, 3 turns over the drop, move radius 3*scR, blast tightens to 1.5*scR) with fall=(phase*dropH+(rt-satStart)*55)%dropH, blast 1.6s return 0.8s, contact-only fling",
+            Satellite="Satellite\nTarget: High orbit 14*scY around player, on click fire cluster to Formation Target\nControls: Click to set satTarget (mouse)\nLook: parts idle in a high ring far above you; on click a cluster detaches, flies to the Target and detonates, then comes home\nMath: idle ring 3.5*scX min 2 high 14*scY, fire vel 4000+ burst 350000, contact-only touch, TTL 3s",
             Seek="Seek\nTarget: Nearest NPC within 200 else Formation Target\nControls: Auto chase\nLook: parts pile onto the nearest NPC within 200 studs and ride it around; with no NPC nearby they cluster at the Target\nMath: getNearestNPC 200 if found -> npcRoot+offset*0.5 else Target+offset",
-            Stickman="Billy\nFull stick figure with face, walk, arms, beam, dance, crawl\nTarget: Around Player\nControls:\n Move = walk (walkPhase+=dt*spd*0.35*sgn)\n J = switch arm\n T = TPose\n P = slap 0.5s burst reaching mouse\n C = beam hold\n Y = wave 1.9s\n U = dance (arm flail) off-spider / STICK BUG body bob side to side while spider is on\n Z = spider toggle (head core, 8 legs, procedural gait - one leg steps at a time, contralateral anti-phase (each leg is half a cycle from its opposite-side partner, and the same-side offset grows with speed from a metachronal wave into the real I+IV vs II+III alternating tetrapod), foot re-targets to a fresh surface probe which prefers the wall side over the floor when there is no ground, and leg bones are clipped against geometry, lifts then plants)\n Q = face mode 0-4\n X hold = charge (1 part per second joins spiral from tip inward), click = all charged parts fire + 2.4s grind\n V = arm helicopter (both arms T-pose spin around body)\n Mouse = aim arm\n Click (spider on) = hold to poke: a randomly chosen front leg (1 or 5, no pattern) keeps jabbing at the mouse and tracks it live, then retracts on release\nLook: parts assemble into a walking stick figure (head band, torso, arms, legs by index order) that strides with your movement, aims an arm at your mouse, and can T-pose, slap, beam, wave, dance, or spider-crawl; C stretches the aimed arm into a spinning fling lance shoulder-to-mouse that detonates on contact\nMath:\n walkPhase+=dt*spd*0.35*sgn\n u head 0.10-0.22 torso 0.22-0.37 arms 0.37-0.73 legs 0.73-1\n head/face tilt to mouse, legs sin/cos walk, face 10 parts eyes/brows/mouth, beam k=(u-lo)/(hi-lo) lerp shoulder->target spin 1e16 contact-only touch, self 500k ram",
+            Stickman="Billy\nFull stick figure with face, walk, arms, beam, dance, crawl\nTarget: Around Player\nControls:\n Move = walk (walkPhase+=dt*spd*0.35*sgn)\n J = switch arm\n T = TPose\n P = slap 0.5s burst reaching mouse\n C = beam hold\n Y = wave 1.9s\n U = dance (arm flail) off-spider / STICK BUG body bob side to side while spider is on\n Z = spider toggle (head core, 8 legs, procedural gait - one leg steps at a time, contralateral anti-phase (each leg is half a cycle from its opposite-side partner, and the same-side offset grows with speed from a metachronal wave into the real I+IV vs II+III alternating tetrapod), foot re-targets to a fresh surface probe which prefers the wall side over the floor when there is no ground, and leg bones are clipped against geometry, lifts then plants)\n Q = face mode 0-4\n X hold = spiral aim, click = fast fire + 2.4s grind\n Mouse = aim arm\n Click (spider on) = hold to poke: a randomly chosen front leg (1 or 5, no pattern) keeps jabbing at the mouse and tracks it live, then retracts on release\nLook: parts assemble into a walking stick figure (head band, torso, arms, legs by index order) that strides with your movement, aims an arm at your mouse, and can T-pose, slap, beam, wave, dance, or spider-crawl; C stretches the aimed arm into a spinning fling lance shoulder-to-mouse that detonates on contact\nMath:\n walkPhase+=dt*spd*0.35*sgn\n u head 0.10-0.22 torso 0.22-0.37 arms 0.37-0.73 legs 0.73-1\n head/face tilt to mouse, legs sin/cos walk, face 10 parts eyes/brows/mouth, beam k=(u-lo)/(hi-lo) lerp shoulder->target spin 1e16 contact-only touch, self 500k ram",
             Slinky="Slinky\nTarget: Mouse trail history (like Comet but spaced by formRadius)\nControls: Move mouse to leave slinkyHistory\nLook: parts string out along your recent mouse trail like a slinky, spaced by formRadius - wiggle the mouse to see it snake\nMath: step=index*(formRadius*0.35+1.5) idx=#history-step pos=history[idx]+off*0.35",
             Fountain="Fountain\nTarget: Formation Target - parabolic jets up from Target\nControls: Move Target\nLook: parts loop endlessly upward in fountain jets from the Target, arcing over and falling back, staggered so the flow never gaps\nMath: jet=(t*4.4+ratio*1.8)%1 h=sin(jet*pi)*formRadius*2.8 +1.5*scY off*formRadius*0.35",
             Bounce="Bounce\nTarget: Lerp between Formation Target and player 7*scY\nControls: Auto\nLook: parts shuttle back and forth between the Target and a point above you, each on a delayed phase so they stream both ways\nMath: phase=t*2.8+idx*0.12 alpha=phase<1?phase:2-phase pos=Target:Lerp(rp+7*scY,alpha)",
@@ -16754,16 +15240,15 @@ function buildPartsPanel(Cont, mPanels)
             Heart="Heart\nTarget: In front of Player (not Formation Target) facing your look - classic heart\nControls: Auto in front of you\nLook: parts arrange into the classic pixel-heart curve floating in front of you, turning with your look direction\nMath: origin=rp look/right/up theta=ratio*2pi+t heartScale=formRadius*0.8 x=16*sin^3 y=13*cos-5*cos2-2*cos3-cos4 localPos*heartScale*0.05+5",
             Wings="Wings\nTarget: Around Player - membrane wing pair off the back\nControls: Auto\nLook: parts form two solid wing surfaces (span stations x chord rows), tapered to the tips, swept trailing edge, flapping from shoulder hinges with tip lag\nMath: perWing grid COLSxROWS spanLen=formRadius*2.2 chord taper 1-0.62*span flap=sin(t*4-span*1.6)*0.55+0.12 shoulder 2",
             Tree="Tree\nTarget: Formation Target - binary fractal tree\nControls: Move Target, X/Z widen the canopy, Y sets height\nLook: the biggest parts stack into a trunk while every other part hangs at its heap node - even children grow the leader shoot, odd children split wide, each level re-lifted so the crown rises instead of discing and the smallest parts cap the tips; the canopy turns slowly as one\nMath: size-ranked snapshot trunk=clamp(12%) node=rank-trunk depth=floor(log2) split -0.15/+0.6 Rodrigues parent golden planes +0.15 apical seg 3.0avg*0.72^level yaw t*0.5",
-            ["Hollow Porpole"]="Hollow Porpole\nTarget: your own character - two orbs parked wide at your left and right hands, then one merged mass fired down your facing\nControls: Left Mouse = fire (idle only). Click again during the shot to cancel it and snap back to idle. Hold Left Mouse to keep the merged sphere hanging and still aimable for as long as you like - it fires 1s after you let go. Turn to aim the orbs and the shot\nZ = RED beam along your camera look (idle-only, cancelled by firing Hollow Purple), X = BLUE blob that follows the mouse and stays active after hitting something (anytime)\nLook: two small dense orbs sit wide at your sides and idle-tumble. Clicking consumes that click, so it will not also select or deselect a part - if you want to change the selection, deselect first. On click they hold their spacing and slide forward to 34 studs, then hold there and converge slowly, accelerating the closer they get, until they run into each other and pass through the centre line while still small - and only then do they combine and inflate into ONE filled sphere 5x the orb radius, parked 34 studs ahead so it never touches you. The completed sphere then hangs there for a full second, spinning, before it screams away along your facing for 10s, dragging a 1e16 spin and dragging everything it touches with it, then both orbs re-form at your sides\nMath: orbR=((sum d^3)*3/(4*pi*0.5))^(1/3) from the fuller half, floored at 1.6x idleR=orbR/5 side=4.8*formSizeX/10 so the X slider sets the gap and Y only sets height, fwd=6+28*fw unscaled studs, golden-angle ball, shell r=(cumVol/halfVol)^(1/3) per half sorted small-to-big so each part gets room for its own size instead of clipping tumble=yaw(t*1.7)+pitch(t*1.1) charge=2.6s three-phase, forward ease-in-out 0-45%, converge ease-in k^2 45-78% overshooting to 1.1 so the orbs cross the centre line, then inflate 78-100% which is the ONLY segment that grows the radius, and it grows on its own smoothstep while mc returns to exactly 1.0 so the two centres end coincident, side*(1-mc), hold=1.0s at full radius, aim re-captured from the live facing every frame while the button is held so the sphere tracks where you look, and the hold only expires 1s after release, shot=hpAim*75 with the target racing at the same speed, per-part 1e16 angular, contact-only touch with no victim velocity writes",
+            ["Hollow Porpole"]="Hollow Porpole\nTarget: your own character - two orbs parked wide at your left and right hands, then one merged mass fired down your facing\nControls: Left Mouse = fire (idle only). Click again during the shot to cancel it and snap back to idle. Hold Left Mouse to keep the merged sphere hanging and still aimable for as long as you like - it fires 1s after you let go. Turn to aim the orbs and the shot\nZ = RED beam along your camera look (idle-only, cancelled by firing Hollow Purple), X = BLUE blob that follows the mouse (anytime)\nLook: two small dense orbs sit wide at your sides and idle-tumble. Clicking consumes that click, so it will not also select or deselect a part - if you want to change the selection, deselect first. On click they hold their spacing and slide forward to 34 studs, then hold there and converge slowly, accelerating the closer they get, until they run into each other and pass through the centre line while still small - and only then do they combine and inflate into ONE filled sphere 5x the orb radius, parked 34 studs ahead so it never touches you. The completed sphere then hangs there for a full second, spinning, before it screams away along your facing for 10s, dragging a 1e16 spin and dragging everything it touches with it, then both orbs re-form at your sides\nMath: orbR=((sum d^3)*3/(4*pi*0.5))^(1/3) from the fuller half, floored at 1.6x idleR=orbR/5 side=4.8*formSizeX/10 so the X slider sets the gap and Y only sets height, fwd=6+28*fw unscaled studs, golden-angle ball, shell r=(cumVol/halfVol)^(1/3) per half sorted small-to-big so each part gets room for its own size instead of clipping tumble=yaw(t*1.7)+pitch(t*1.1) charge=2.6s three-phase, forward ease-in-out 0-45%, converge ease-in k^2 45-78% overshooting to 1.1 so the orbs cross the centre line, then inflate 78-100% which is the ONLY segment that grows the radius, and it grows on its own smoothstep while mc returns to exactly 1.0 so the two centres end coincident, side*(1-mc), hold=1.0s at full radius, aim re-captured from the live facing every frame while the button is held so the sphere tracks where you look, and the hold only expires 1s after release, shot=hpAim*75 with the target racing at the same speed, per-part 1e16 angular, contact-only touch with no victim velocity writes",
             Tesseract="Tesseract\nTarget: Formation Target +5*scY - 4D hypercube projection\nControls: Move Target\nLook: parts trace the edges of a rotating 4D hypercube projected into 3D above the Target, morphing as the 4th dimension turns\nMath: 16 verts 2^4 edges H=max(formRadius,5)*1.35 4D rotations a1 0.55 a2 0.34 a3 0.21 persp dist/(dist-w*H) spin 0.19/0.27",
             Atom="Atom\nTarget: Formation Target - nucleus 12% + 3 shells tilted\nControls: Move Target\nLook: a pulsing cluster forms the nucleus while the rest whirl on 3 tilted electron shells at staggered speeds\nMath: nucleus pulse sin*0.12 shells 3 tilt=shell/3*pi+sin*0.25 spin 1.5+shell*0.65 r=formRadius*1.5+shell*3.2",
             Lightning="Lightning\nTarget: Cloud 34 above player to Formation Target bolt\nControls: Click to set lightningTarget\nLook: parts gather as a crackling storm cloud high above you; on click a jagged bolt lances to the Target tumbling at 1e16 with orientation off, lands, then the blast ring expands; touch flings by contact\nMath: segs 8 bolt lerp cloud->target + rand*14 stagger ratio*0.08 prog=(age-stagger)/0.35 else explode ir=2+age*9",
             Sniper="Sniper\nTarget: Ring 8*scY in front of face, sequential fire to Formation Target\nControls: Click to set sniperTargetPos (hold to charge Railgun-style, but Sniper fires on click)\nLook: parts idle as a spinning crosshair + outer ring in front of your face; on click they converge onto the Target one after another, churning, then burst and fly home\nMath: ringR=5*scR ca=(idx/total)*2pi+t*2.4 slotP=center+right*cos+up*sin delay=idx/total*0.35 prog lerp slot->target 0.3 explode 1.2",
             Bridge="Bridge\nTarget: Formation Target ground - two-click bridge\nControls: Click A then B to build (arch), third click reset\nLook: click two ground points and parts lay themselves into an arched bridge between them (extra parts widen it side-by-side), third click starts over\nMath: dir=(B-A).Unit sideU=-dir.Z,0,dir.X arch=sin(u*pi)*min(D*0.08,3.5) y=g+arch+1.4 overflow fans across width",
             Strike="Strike\nTarget: Idle atom around player (10% nucleus +4 shells), on click descend to Formation Target\nControls: Click to set strikeTarget\nLook: parts idle as a mini-atom above you; on click the whole thing plunges onto the Target, drills in spinning circles, then floats home\nMath: idle atom shells min 2, descend lerp 70->0 prog^2 + spin rr 2.5*(1-prog) drill circle ir 0.8+rand*0.35 return lerp",
-            Meteor="Meteor\nTarget: Staging ball above Formation Target, on click ball, star, rod, slam to Formation Target\nControls: Click to designate, parts gather to a sphere, morph a 5-point star, converge to a dead-straight rod, then slam tip-first and grind\nLook: parts idle as a small fibonacci ball high above the Target; on click it perfects, unfolds a rotating 5-point star, squeezes into a perfectly straight vertical rod, screams down and grinds churning, touch flings by contact, then floats home tumbling\nMath: ball fib (Sphere golden-angle math) R=max(2.5scR,0.5avg*cbrt) 0.4s star 10-gon edge walk 0.7s rod k along len=max(10scY,0.35total) 0.5s slam prog^2 0.45s grind 1.6s return 0.85s",
-            Cage="Cage\nTarget: Idle as floating pillars around you, on click build a sphere cage around the clicked spot\nControls: Click to build the cage at the cursor, click again to call it back to you (it stays up until you do)\nLook: parts idle as vertical pillars ringing you; on click they race out and build a golden-angle sphere that packs every part into the shell with almost no open space - the shell radius is solved from the real part sizes (each part contributes its largest face as the area it occupies, the radius is the sphere that area exactly covers, plus a 6% margin so no two parts share the same space), and it is grown if the parts are huge so the victim is never squeezed. The shell is a true sphere and is not tied to the Form Size sliders. The cage works because the ghosting is client side only: on the server the parts are still solid, so other players collide with the shell and cannot walk out, while on our end they stay non-colliding so they slide through scenery instead of fighting our drive. Once the cage is up it stays up indefinitely; a second click recalls every part back to its pillar around you\nMath: idle pillars perPillar=ceil(total/pillars) ring r=max(formRadius*1.3,5), form 0.55s sphere fibonacci cosY=1-2i/(total-1), R=sqrt(sum(part max face area)/(4pi))*1.06 with a clearance floor of 3.5+largestPart/2 so the victim always fits, centred R*0.25 above the spot, hold forever, click to return 0.85s",
-            Geyser="Geyser\nTarget: Clicked player (tracked live) or clicked spot - click to erupt a column through it once\nControls: Click a player to lock the eruption onto them through death and respawn, click anywhere else for that static spot; after one eruption the burst holds at the site it erupted from and ends the moment the locked player leaves that column (ran off or got launched clear) or dies, or 4 seconds pass (200-stud recall kept), then returns home; a click with no locked player skips the hold and returns straight after the eruption\nLook: parts idle as a swirling cone above you; on click they dive under the Target, then chain-erupt upward in a widening cone, touch flings by contact, then settle back; the eruption itself tracks a moving Target, but the sustained hold stays anchored to the blast site so it only keeps blasting while the victim is actually inside it\nMath: idle cone height-from-radius golden-angle + bobble stage dive 0.5s erupt stagger ratio*0.5 flight 0.7 ease-out cone spray grind pulses hold leash blastR=formRadius+5 topY=site+28scY+12 botY=site-12 return 0.8s",
+            Meteor="Meteor\nTarget: Staging ball above Formation Target, on click ball, star, rod, slam to Formation Target\nControls: Click to designate, parts gather to a sphere, morph a 5-point star, converge to a dead-straight rod, then slam tip-first and grind\nLook: parts idle as a small fibonacci ball high above the Target; on click it perfects, unfolds a rotating 5-point star, squeezes into a perfectly straight vertical rod, screams down and grinds churning, touch flings by contact, then floats home tumbling\nMath: ball fib R=max(2.5scR,0.5avg*cbrt) 0.4s star 10-gon edge walk 0.7s rod k along len=max(10scY,0.35total) 0.5s slam prog^2 0.45s grind 1.6s return 0.85s",
+            Geyser="Geyser\nTarget: Clicked player (tracked live) or clicked spot - click to erupt a column through it once\nControls: Click a player to lock the eruption onto them through death and respawn, click anywhere else for that static spot; after one eruption it holds the burst until the locked player leaves it or dies, or 4 seconds pass (200-stud recall kept), then returns home; a click with no locked player skips the hold and returns straight after the eruption\nLook: parts idle as a swirling cone above you; on click they dive under the Target, then chain-erupt upward in a widening cone, touch flings by contact, then settle back; the column tracks a moving Target throughout\nMath: idle cone height-from-radius golden-angle + bobble stage dive 0.5s erupt stagger ratio*0.5 flight 0.7 ease-out cone spray grind pulses return 0.8s",
             Boomerang="Boomerang\nTarget: Disc home 7*scY around player, on click boomerang to Formation Target +42 extra\nControls: Click to set boomerangTarget\nLook: parts idle as a flat spinning disc beside you; on click it flings through the Target and hooks home like a boomerang\nMath: u 2-phase smoothstep origin->target->origin through target, return hook D*0.2 side, up arc 4, tilt 14 flat, spin 22 ringR 0.45+ring*0.32",
             Text="Text\nTarget: Vertical wall 6 studs in front of Player facing outwards (world up, not Formation Target) - 5x7 font A-Z0-9 !?+-= Uppercase, spacing 2.2/4.2 adapts to avg part size (avg*0.78+0.22), long parts auto-assigned to stick letters (I/L/T) longest run first, parts rotated Z to match stroke 0/90/45/135 (C less closed: middle rows open)\nControls: Type in top bar (live, filtered [^%-A-Z0-9 !?+=])\nLook: parts spell your typed text as a floating letter wall in front of you, longest parts auto-placed on long strokes (I/L/T), each rotated to match its stroke angle\nMath: points buildTextPointsData angle via 8-neighbor h/v/diag runLen, textScale= (0.78*avg+0.22)*(formRadius/7*0.38+0.62)*(maxSc*0.38+0.62)*1.1*0.92, pos=origin+right*X+up*(Y-midY)+jitter",
             Scythe="Scythe\nTarget: Idle arc over head (hilt low-left, middle overhead, blade diving right), swing at Formation Target\nControls: Click to swing through and back 2.4s (no cooldown) contact-only fling\nLook: the scythe arcs over your head like a rainbow — hilt down-left, blade hooking down-right; on click it sweeps sideways through the Target and back, grinding with drill pulses\nMath: heart-frame, yaw-only frame (immune to look up/down), idle origin left H*0.6 + up 2, base yaw +90 blade-right, idle pitch-lean 52, swing roll-90 flat fan -85->+85->back ping-pong, contact churn 1e16",
@@ -16773,12 +15258,10 @@ function buildPartsPanel(Cont, mPanels)
             Mobius="Mobius\nTarget: Formation Target - twisting band\nControls: Move Target\nLook: parts spread over a slowly rolling Mobius strip with a drifting half-twist above the Target\nMath: u=angle+t*0.3 v=golden hash across band tw=u/2+t*0.1 r=1+v*cos(tw) R=formRadius lift 3*scY",
             Gyro="Gyro\nTarget: Formation Target - triple gimbal\nControls: Move Target\nLook: parts split over 3 orthogonal gimbal rings flowing 0.9/-1.2/1.5 while each ring plane tumbles on its own axes\nMath: ring=index%3 flow=j/n3*2pi+t*speed planes CFrame.Angles per-ring rates R=formRadius*scR lift 3*scY",
             RoseV2="RoseV2\nTarget: Formation Target - Maurer string-art rose\nControls: Move Target\nLook: parts trace a 6-petal Maurer lace doily in 71-degree steps slowly turning above the Target\nMath: th=index*1.239+t*0.2 r=sin(6th) polar R=formRadius flat + bob lift 3*scY",
-            Hand="Hand\nTarget: Formation Target - big upright hand 2*scY above it, facing your look\nControls: Move Target, turn to aim the hand\n Z = fist toggle (folds into palm)\n X = flip-off toggle (middle up, thumb out)\n Q = cycle idle, peace, middle, point, thumbs up, thumbs down, stop, finger heart, rock horns, vulcan, OK, crossed fingers, call me, salute, chef kiss\n G = snap (thumb-up rolled hand, ring/pinky idle and index slightly extended, 0.45s thumb-pad/middle-pad meeting, 0.18s release with a normal relaxed thumb and middle finger slammed into palm, then 2 idle palm parts instantly appear at the captured mouse spot; each pair independently spins and flings for 2.0s and returns over 0.65s while the hand relaxes after 0.35s and can snap again)\n U = mouse point toggle (hand stays level, fingers turn toward the live mouse in XZ, stable folded-finger pose, click for a short full-length stretch pulse or hold click to keep the index at the cursor and release to retract; pointing clicks do not select parts)\n Y = wave 1.9s (stiffens, loose when bird is out)\n C = finger flick (fly to click 0.5s, 0.5s pinch at center, 0.6s fire, returns, huge fling)\n B = finger gun (hold to aim, whole hand lays sideways, index tracks mouse, live fling + full spin)\n H = crush (open hand flattens palm-down above mouse, straight slam, 1e16 spin grind, glides home)\n V = slap (open-palm ARC SWEEP across your front, everything the hand passes through is thrown by contact)\nLook: parts form a big upright hand above the Target facing your look - flat vertical palm with cup, tapered wrist, rounded corners, solid bottom rows, sized by avg part size, short curled fingers (middle longest) with a low side thumb, fist folds into palm, wave rocks rigidly left and right about the wrist, breathing sway and beckon. SLAP forces the palm open and swings the whole real hand - not a disc - around a horizontal arc centred on you at a constant radius, starting behind one side, sweeping 228 degrees through your front and out the other side, then unwinding back to centre. The palm leads the sweep and anything the hand passes through is thrown along the sweep direction. During the sweep the hand's own parts are held at their arc positions by AlignPosition but have AlignOrientation switched OFF and a 1e16 angular applied, so the whole hand tumbles as it slaps\nMath: palm grid ratio<0.35 partial row on top tucked under finger bases, fingers f=0-4 lens 0.6/1.15/1.55/1.22/0.95 joints 0.38/0.34/0.28 cumulative bends 0.38/0.5/0.42 + beckon, fist 1.15/1.25/1.0 closes past 180, wave rigid tilt 0.35rad 7Hz about wrist, snap load/strike/fly/hold/return use real time (1.5/0.18/0.22/2.0/0.65s) with the thumb as lateral latch and middle finger striking the thenar palm, two distinct randomly chosen palm parts and exact captured-point Align targets, ordinary idle and gesture wrist animation use the animation clock; default idle alternates finger-piano tap sequences with stress-relief double squeezes, knuckle cracks and decaying wrist shakes while explicit poses and attacks take priority, flick flies whole hand to press-point, pinches at center hand 0.5s, middle fires stiff 0.6s, returns, victims + self ram thrown at the press-point by contact, gun barrel runs knuckle to live mouse full beam line riding above the fist + contact fling, hand scales by avg part size, slap is NOT mouse driven - it is built from the HRP CFrame only, and it sweeps at the character's OWN Y (plain HRP position, no hover offset - the arc is at your waist, not up at the hand's resting height): radius max(8, 11*max(scX,scZ)), angle -2.0 to +2.0 rad on a smoothstep over 2.0s, hold to 2.24s, then (1-r)^2 unwind of both angle and radius to centre by 3.2s. hUp = radial (fingers point away from you), hLook = tangential (palm leads), hRight = hUp x hLook. Sweep is contact-only: the hand's own 1e16-tumbling parts throw victims along the arc, no velocity is written onto victims.",
+            Hand="Hand\nTarget: Formation Target - big upright hand 2*scY above it, facing your look\nControls: Move Target, turn to aim the hand\n Z = fist toggle (folds into palm)\n X = flip-off toggle (middle up, thumb out)\n Q = cycle idle, peace, middle, point, thumbs up, thumbs down, stop\n U = mouse point toggle (index follows live mouse)\n Y = wave 1.9s (stiffens, loose when bird is out)\n C = finger flick (fly to click 0.5s, 0.5s pinch at center, 0.6s fire, returns, huge fling)\n B = finger gun (hold to aim, whole hand lays sideways, index tracks mouse, live fling + full spin)\n H = crush (open hand flattens palm-down above mouse, straight slam, 1e16 spin grind, glides home)\n V = slap (open-palm ARC SWEEP across your front, everything the hand passes through is thrown by contact)\nLook: parts form a big upright hand above the Target facing your look - flat vertical palm with cup, tapered wrist, rounded corners, solid bottom rows, sized by avg part size, short curled fingers (middle longest) with a low side thumb, fist folds into palm, wave rocks rigidly left and right about the wrist, breathing sway and beckon. SLAP forces the palm open and swings the whole real hand - not a disc - around a horizontal arc centred on you at a constant radius, starting behind one side, sweeping 228 degrees through your front and out the other side, then unwinding back to centre. The palm leads the sweep and anything the hand passes through is thrown along the sweep direction. During the sweep the hand's own parts are held at their arc positions by AlignPosition but have AlignOrientation switched OFF and a 1e16 angular applied, so the whole hand tumbles as it slaps\nMath: palm grid ratio<0.35 partial row on top tucked under finger bases, fingers f=0-4 lens 0.6/1.15/1.55/1.22/0.95 joints 0.38/0.34/0.28 cumulative bends 0.38/0.5/0.42 + beckon, fist 1.15/1.25/1.0 closes past 180, wave rigid tilt 0.35rad 7Hz about wrist, flick flies whole hand to press-point, pinches at center hand 0.5s, middle fires stiff 0.6s, returns, victims + self ram thrown at the press-point by contact, gun barrel runs knuckle to live mouse full beam line riding above the fist + contact fling, hand scales by avg part size, slap is NOT mouse driven - it is built from the HRP CFrame only, and it sweeps at the character's OWN Y (plain HRP position, no hover offset - the arc is at your waist, not up at the hand's resting height): radius max(8, 11*max(scX,scZ)), angle -2.0 to +2.0 rad on a smoothstep over 2.0s, hold to 2.24s, then (1-r)^2 unwind of both angle and radius to centre by 3.2s. hUp = radial (fingers point away from you), hLook = tangential (palm leads), hRight = hUp x hLook. Sweep is contact-only: the hand's own 1e16-tumbling parts throw victims along the arc, no velocity is written onto victims.",
             Eye="Eye\nTarget: Your own character - a single 2D eye floating in front of your face\nControls: Move the mouse to look around. Turn your character to rotate the eye\nLook: parts trace one flat almond-shaped socket (a lens, pointed at both corners) hanging in front of you. Inside it sits a vertical iris RING - taller than it is wide, turning slowly - with a smaller dark pupil ellipse at its centre, so the middle reads as an open hole rather than a solid blob. The ring and pupil slide toward wherever the mouse is, but are clamped per-axis to stay inside the socket, so they never punch through the outline. The whole eye is built in your look/right/up frame, so it turns with you. Socket, ring and pupil are pushed slightly back along your look so they layer in depth instead of z-fighting\nMath: WE=formRadius*1.26*max(scX,0.3) HE=WE*0.5 almond lens c=(WE^2-HE^2)/(2*HE) R=HE+c, outline 40% of parts walked u=0..1 over both arcs, iris 38% of parts as a VERTICAL ellipse RING (rx=iris*0.68*0.72, ry=iris*0.72) slowly spinning at 0.35rad/s, pupil the rest as a smaller filled vertical ellipse 0.42*iris so the ring has a visible hole instead of a solid blob, mouse dir projected onto right/up then normalised and scaled to fit the true lens (both socket circles) with ring radii plus biggestMover/2 tested at 8 boundary points, so part edges never cross the socket, exponential smoothing k=1-exp(-14*dt) with a snap if dt>0.3, idle drift sin(t*0.7)*0.07*scRSafe, the eye sits DIRECTLY ABOVE the HRP at hover 1.5+2.4*scY with no forward offset at all, so cranking X makes it bigger without pushing it away from you,             Y slider sets hover height and X sets the whole eye",
             Face="Face\nTarget: Your own character - a smiley face floating above you\nControls: Turn to aim the face, Q cycles smiley, angry (with eyebrows), open mouth, tongue out\nLook: parts trace two dot eyes that blink every few seconds and a mouth that smiles, frowns under angry brows, opens as a ring, or sticks a rounded tongue out below; the whole face rides above your head in your look frame\nMath: twin golden-fill eye discs (idle brows fill them out) + mood mouth curves, blink squashes eyes 0.13s per 4.3s",
             Attractor="Attractor\nTarget: Formation Target - three braided loops above it\nControls: Move Target, formRadius sets size\nLook: parts split over three tilted loops weaving through each other like a basket, each loop rippling with a traveling bulge while the whole basket slowly tumbles\nMath: loop k=(index-1)%3, flow u=j/nk*2pi+dir*t*0.9, wobble 1+0.28*sin(3u), fixed per-loop tilt + slow global tumble, pos=Target+loop*formRadius*sc axes",
-            Pulsar="Pulsar\nTarget: Formation Target - spiral disk, pulsing core and two precessing particle jets\nControls: Move Target; Form Size scales the disk and jets, Y scales height\nLook: about 16% of the parts form a small breathing core, three logarithmic spiral arms make a 20-degree tilted disk, and two opposed jets precess like a lighthouse; particles stream outward along the jets while the center stays hollow\nMath: at 50 parts the split is 8 core, 24 disk and 18 jets; core uses a Fibonacci sphere; disk angle=arm*2pi/3+2.4u+0.8t with radius 1.5+4.5u and a 20-degree plane tilt; jets use a 35 degree tilt, azimuth 1.4t and v=(j/perJet+0.35t)%1",
-            Lotus="Lotus\nTarget: Formation Target - three-layer five-petal lotus\nControls: Move Target; Form Size scales petal reach, Y scales height and curl\nLook: inner, middle and outer petals have different twist, rise and curl, so the flower opens as layered 3D petals rather than flat rings; the whole bloom breathes slowly and rotates together\nMath: at 50 parts the layers are 10/15/25; each layer uses five petals with p=(j-1)%5, angle=p*2pi/5+twist+sweep*u+0.18t, radius=(r0+len*u)*bloom*scR and height=base+rise*u+curl*u^4",
         }
         _G.MODE_CAT = MODE_CAT
         _G.CAT_COL = CAT_COL
@@ -16896,6 +15379,7 @@ function buildPartsPanel(Cont, mPanels)
         formTypeBtns["ClickArea"] = ftb4
         formTypeBtns["Anchor"] = ftb5
         formTypeBtns["ClickedPlayer"] = ftb6
+
         local function refreshFormationType()
             for ftype, btn in pairs(formTypeBtns) do
                 local on = (ftype == formationType) or (ftype == "Mouse" and formationType == "Mouse")
@@ -16975,15 +15459,7 @@ mkSlider(modSF,"Form Offset Y",-50,50,formOffsetY,14,function(v) formOffsetY=v e
         mkDiv(parSF,13)
         mkSec("DRONE V2 FLING", parSF, 14)
         mkSlider(parSF,"Fling Force",50,20000,flingForce,16,function(v) flingForce=v end)
-        mkSlider(parSF,"Fling Spin",0,9e22,FLING_SPIN,17,function(v)
-            FLING_SPIN = v
-            DEATH_FLING.power = v
-            DEATH_FLING.spinz = -v
-            DEATH_FLING.positive = v
-            DEATH_FLING.negative = -v
-            pcall(function() saveConfig(true) end)
-        end,1)
-        mkSlider(parSF,"Fling Range", 5, 500,flingRange,18,function(v) flingRange=v end) --funny if u set it to 500 nglll
+        mkSlider(parSF,"Fling Range", 5, 500,flingRange,17,function(v) flingRange=v end) --funny if u set it to 500 nglll
         mkDiv(parSF,18)
         mkSec("HOMING", parSF, 19)
         mkSlider(parSF,"Homing Leash",100,600,HOMING_LEASH,20,function(v) HOMING_LEASH=v end)
@@ -17403,356 +15879,37 @@ mkSlider(modSF,"Form Offset Y",-50,50,formOffsetY,14,function(v) formOffsetY=v e
         end)
 
         mkSec("HIGHLIGHT COLOR", toolP, 17)
+        mkL({Size=UDim2.new(1,0,0,12),Text="Preset colors (fill + outline)",
+            TextColor3=PAL.T3,TextSize=9,Font=Enum.Font.Gotham,TextXAlignment=Enum.TextXAlignment.Left,LayoutOrder=18},toolP)
 
-        local colorBody=mkF({Size=UDim2.new(1,0,0,353),BackgroundTransparency=1,LayoutOrder=18},toolP)
-        local colorBodyLL=Instance.new("UIListLayout",colorBody)
-        colorBodyLL.SortOrder=Enum.SortOrder.LayoutOrder
-        colorBodyLL.Padding=UDim.new(0,6)
-
-        mkL({Size=UDim2.new(1,0,0,12),Text="Presets set fill + outline",
-            TextColor3=PAL.T3,TextSize=9,Font=Enum.Font.Gotham,TextXAlignment=Enum.TextXAlignment.Left,LayoutOrder=1},colorBody)
-
+        local hlRow1=mkF({Size=UDim2.new(1,0,0,28),BackgroundTransparency=1,LayoutOrder=18},toolP)
         local hlPresets = {
             {name="Teal",   fill=Color3.fromRGB(80,255,210),  outline=Color3.fromRGB(80,255,210)},
-            {name="Pink",   fill=Color3.fromRGB(255,100,180), outline=Color3.fromRGB(255,100,180)},
-            {name="Red",    fill=Color3.fromRGB(255,60,60),   outline=Color3.fromRGB(255,60,60)},
-            {name="Blue",   fill=Color3.fromRGB(80,160,255),  outline=Color3.fromRGB(80,160,255)},
-            {name="Gold",   fill=Color3.fromRGB(255,200,50),  outline=Color3.fromRGB(255,200,50)},
-            {name="White",  fill=Color3.fromRGB(235,235,235), outline=Color3.fromRGB(235,235,235)},
-            {name="Green",  fill=Color3.fromRGB(60,230,90),   outline=Color3.fromRGB(60,230,90)},
-            {name="Purple", fill=Color3.fromRGB(180,80,255),  outline=Color3.fromRGB(180,80,255)},
+            {name="Pink",   fill=Color3.fromRGB(255,100,180),  outline=Color3.fromRGB(255,100,180)},
+            {name="Red",    fill=Color3.fromRGB(255,60,60),    outline=Color3.fromRGB(255,60,60)},
+            {name="Blue",   fill=Color3.fromRGB(80,160,255),   outline=Color3.fromRGB(80,160,255)},
+            {name="Gold",   fill=Color3.fromRGB(255,200,50),   outline=Color3.fromRGB(255,200,50)},
+            {name="White",  fill=Color3.fromRGB(235,235,235),  outline=Color3.fromRGB(235,235,235)},
+            {name="Green",  fill=Color3.fromRGB(60,230,90),    outline=Color3.fromRGB(60,230,90)},
+            {name="Purple", fill=Color3.fromRGB(180,80,255),   outline=Color3.fromRGB(180,80,255)},
         }
-        local refreshColorPicker
-        local function colorTextOn(c)
-            local lum=c.R*0.2126+c.G*0.7152+c.B*0.0722
-            if lum>0.58 then return Color3.fromRGB(12,12,12) end
-            return Color3.fromRGB(245,235,235)
-        end
-        local presetGrid=mkF({Size=UDim2.new(1,0,0,59),BackgroundTransparency=1,LayoutOrder=2},colorBody)
-        local presetLayout=Instance.new("UIGridLayout",presetGrid)
-        presetLayout.CellSize=UDim2.new(0.25,-3,0,28)
-        presetLayout.CellPadding=UDim2.new(0,3,0,3)
-        presetLayout.SortOrder=Enum.SortOrder.LayoutOrder
-        for i,preset in ipairs(hlPresets) do
-            local b=mkB({BackgroundColor3=preset.fill,Text=preset.name,
-                TextColor3=colorTextOn(preset.fill),TextSize=9,Font=Enum.Font.GothamBold,LayoutOrder=i},presetGrid)
+        local colW = math.floor((440-18-3*7)/4)
+        local function mkColorBtn(preset, row, xpos)
+            local b=mkB({Size=UDim2.new(0,colW,1,0),Position=UDim2.new(0,xpos,0,0),
+                BackgroundColor3=preset.fill,Text=preset.name,
+                TextColor3=Color3.fromRGB(12,12,12),TextSize=9,Font=Enum.Font.GothamBold},row)
             b.MouseButton1Click:Connect(function()
-                HL.fillColor=preset.fill
-                HL.outlineColor=preset.outline
-                GUI.ESP_ACCENT=preset.fill
+                HL.fillColor    = preset.fill
+                HL.outlineColor = preset.outline
+                GUI.ESP_ACCENT  = preset.fill
                 refreshAllHighlights()
-                if refreshColorPicker then refreshColorPicker() end
             end)
-        end
-
-        local picker=mkF({Size=UDim2.new(1,0,0,270),BackgroundColor3=PAL.SURFACE,LayoutOrder=3},colorBody)
-        corner(picker,6)
-        FX.gradPut(picker,FX.sheenSeq(PAL.SURFACE),90)
-
-        mkL({Size=UDim2.new(0,42,0,22),Position=UDim2.new(0,8,0,8),Text="Editing",
-            TextColor3=PAL.T3,TextSize=10,Font=Enum.Font.Gotham,TextXAlignment=Enum.TextXAlignment.Left},picker)
-        local fillTab=mkTab({Size=UDim2.new(0,82,0,22),Position=UDim2.new(0,52,0,8),
-            BackgroundColor3=PAL.B_DEF,Text="Fill",TextColor3=PAL.T2,TextSize=11,Font=Enum.Font.GothamBold},picker)
-        local outlineTab=mkTab({Size=UDim2.new(0,82,0,22),Position=UDim2.new(0,138,0,8),
-            BackgroundColor3=PAL.B_DEF,Text="Outline",TextColor3=PAL.T2,TextSize=11,Font=Enum.Font.GothamBold},picker)
-
-        local previewOutline=mkF({Size=UDim2.new(0,40,0,22),Position=UDim2.new(1,-48,0,8),
-            BackgroundColor3=HL.outlineColor},picker)
-        corner(previewOutline,4)
-        local previewFill=mkF({Size=UDim2.new(1,-8,1,-8),Position=UDim2.new(0,4,0,4),
-            BackgroundColor3=HL.fillColor},previewOutline)
-        corner(previewFill,3)
-
-        local sv=mkF({Size=UDim2.new(1,-16,0,132),Position=UDim2.new(0,8,0,40),
-            BackgroundColor3=Color3.fromHSV(0,1,1)},picker)
-        corner(sv,4)
-        local sat=mkF({Size=UDim2.new(1,0,1,0),BackgroundColor3=Color3.new(1,1,1)},sv)
-        sat.Active=false
-        sat.ZIndex=GUI.Z+1
-        corner(sat,4)
-        local satGrad=Instance.new("UIGradient",sat)
-        satGrad.Rotation=0
-        satGrad.Color=ColorSequence.new(Color3.new(1,1,1))
-        satGrad.Transparency=NumberSequence.new({
-            NumberSequenceKeypoint.new(0,0),
-            NumberSequenceKeypoint.new(1,1),
-        })
-        local valShade=mkF({Size=UDim2.new(1,0,1,0),BackgroundColor3=Color3.new(0,0,0)},sv)
-        valShade.Active=false
-        valShade.ZIndex=GUI.Z+2
-        corner(valShade,4)
-        local valGrad=Instance.new("UIGradient",valShade)
-        valGrad.Rotation=90
-        valGrad.Color=ColorSequence.new(Color3.new(0,0,0))
-        valGrad.Transparency=NumberSequence.new({
-            NumberSequenceKeypoint.new(0,1),
-            NumberSequenceKeypoint.new(1,0),
-        })
-
-        local hue=mkF({Size=UDim2.new(1,-16,0,16),Position=UDim2.new(0,8,0,180),
-            BackgroundColor3=Color3.new(1,1,1)},picker)
-        corner(hue,8)
-        local hueGrad=Instance.new("UIGradient",hue)
-        hueGrad.Rotation=0
-        hueGrad.Color=ColorSequence.new({
-            ColorSequenceKeypoint.new(0,Color3.fromRGB(255,0,0)),
-            ColorSequenceKeypoint.new(1/6,Color3.fromRGB(255,255,0)),
-            ColorSequenceKeypoint.new(2/6,Color3.fromRGB(0,255,0)),
-            ColorSequenceKeypoint.new(3/6,Color3.fromRGB(0,255,255)),
-            ColorSequenceKeypoint.new(4/6,Color3.fromRGB(0,0,255)),
-            ColorSequenceKeypoint.new(5/6,Color3.fromRGB(255,0,255)),
-            ColorSequenceKeypoint.new(1,Color3.fromRGB(255,0,0)),
-        })
-
-        local function mkCursor(parent)
-            local d=Instance.new("Frame",parent)
-            d.Size=UDim2.new(0,10,0,10)
-            d.AnchorPoint=Vector2.new(0.5,0.5)
-            d.BackgroundColor3=Color3.new(1,1,1)
-            d.BorderSizePixel=0
-            d.ZIndex=GUI.Z+3
-            d.Active=false
-            corner(d,99)
-            local st=Instance.new("UIStroke",d)
-            st.Color=Color3.new(0,0,0)
-            st.Thickness=1.5
-            return d
-        end
-        local svCursor=mkCursor(valShade)
-        local hueCursor=mkCursor(hue)
-
-        local function mkHit(parent)
-            local b=Instance.new("TextButton",parent)
-            b.Size=UDim2.new(1,0,1,0)
-            b.BackgroundTransparency=1
-            b.Text=""
-            b.AutoButtonColor=false
-            b.BorderSizePixel=0
-            b.ZIndex=GUI.Z+4
-            b:SetAttribute("NoKeybind",true)
             return b
         end
-        local svHit=mkHit(sv)
-        local hueHit=mkHit(hue)
+        for i=1,4 do mkColorBtn(hlPresets[i], hlRow1, (i-1)*(colW+3)) end
 
-        local currentSwatch=mkF({Size=UDim2.new(0,26,0,26),Position=UDim2.new(0,8,0,204),
-            BackgroundColor3=HL.fillColor},picker)
-        corner(currentSwatch,4)
-
-        local function mkInput(parent,size,pos,txt)
-            local b=Instance.new("TextBox",parent)
-            b.Size=size
-            b.Position=pos
-            b.BackgroundColor3=PAL.BG
-            b.BorderSizePixel=0
-            b.TextColor3=PAL.T1
-            b.PlaceholderColor3=PAL.T3
-            b.TextSize=11
-            b.Font=Enum.Font.GothamBold
-            b.Text=txt or ""
-            b.ClearTextOnFocus=false
-            b.TextXAlignment=Enum.TextXAlignment.Center
-            b.ZIndex=GUI.Z+3
-            stampGui(b)
-            corner(b,4)
-            return b
-        end
-
-        local entryGrid=mkF({Size=UDim2.new(1,-50,0,26),Position=UDim2.new(0,42,0,204),
-            BackgroundTransparency=1},picker)
-        local entryLayout=Instance.new("UIGridLayout",entryGrid)
-        entryLayout.CellSize=UDim2.new(0.25,-3,1,0)
-        entryLayout.CellPadding=UDim2.new(0,4,0,0)
-        entryLayout.SortOrder=Enum.SortOrder.LayoutOrder
-        local hexBox=mkInput(entryGrid,UDim2.new(),UDim2.new(),"#FFFFFF")
-        hexBox.LayoutOrder=1
-        local rgbBoxes={}
-        local rgbNames={"R","G","B"}
-        for i=1,3 do
-            local cell=mkF({BackgroundTransparency=1,LayoutOrder=i+1},entryGrid)
-            mkL({Size=UDim2.new(0,10,1,0),Text=rgbNames[i],TextColor3=PAL.T3,TextSize=10,
-                Font=Enum.Font.GothamBold,TextXAlignment=Enum.TextXAlignment.Center,
-                TextYAlignment=Enum.TextYAlignment.Center},cell)
-            rgbBoxes[i]=mkInput(cell,UDim2.new(1,-12,1,0),UDim2.new(0,12,0,0),"")
-        end
-
-        local copyRow=mkF({Size=UDim2.new(1,-16,0,22),Position=UDim2.new(0,8,0,238),
-            BackgroundTransparency=1},picker)
-        local copyFillBtn=mkB({Size=UDim2.new(0.5,-2,1,0),Position=UDim2.new(0,0,0,0),
-            BackgroundColor3=PAL.B_DEF,Text="Fill > Outline",TextColor3=PAL.T1,
-            TextSize=10,Font=Enum.Font.GothamBold},copyRow)
-        local copyOutlineBtn=mkB({Size=UDim2.new(0.5,-2,1,0),Position=UDim2.new(0.5,2,0,0),
-            BackgroundColor3=PAL.B_DEF,Text="Outline > Fill",TextColor3=PAL.T1,
-            TextSize=10,Font=Enum.Font.GothamBold},copyRow)
-
-        local editTarget="fill"
-        local function getTargetColor(which)
-            if which=="outline" then return HL.outlineColor end
-            return HL.fillColor
-        end
-        local function setTargetColor(which,c)
-            if which=="outline" then
-                HL.outlineColor=c
-            else
-                HL.fillColor=c
-                GUI.ESP_ACCENT=c
-            end
-        end
-        local function stateFromColor(c,prev)
-            if typeof(c)~="Color3" then c=Color3.new(1,1,1) end
-            local h,s,v=c:ToHSV()
-            if prev and (s<=0.001 or v<=0.001) then h=prev.h end
-            return {h=h,s=s,v=v}
-        end
-        local state={
-            fill=stateFromColor(HL.fillColor,nil),
-            outline=stateFromColor(HL.outlineColor,nil),
-        }
-        local function hexString(c)
-            return string.format("#%02X%02X%02X",
-                math.floor(c.R*255+0.5),math.floor(c.G*255+0.5),math.floor(c.B*255+0.5))
-        end
-        local function styleTab(btn,on)
-            btn.BackgroundColor3=on and PAL.ACC or PAL.B_DEF
-            btn.TextColor3=on and Color3.fromRGB(8,8,12) or PAL.T2
-            local ul=btn:FindFirstChild("TabUnderline")
-            if ul then
-                ul.Visible=on
-                ul.BackgroundColor3=Color3.fromRGB(8,8,12)
-            end
-        end
-        local function updatePickerVisuals()
-            local st=state[editTarget]
-            local col=Color3.fromHSV(st.h,st.s,st.v)
-            previewFill.BackgroundColor3=HL.fillColor
-            previewOutline.BackgroundColor3=HL.outlineColor
-            currentSwatch.BackgroundColor3=col
-            sv.BackgroundColor3=Color3.fromHSV(st.h,1,1)
-            svCursor.Position=UDim2.new(st.s,0,1-st.v,0)
-            hueCursor.Position=UDim2.new(st.h,0,0.5,0)
-            if not hexBox:IsFocused() then hexBox.Text=hexString(col) end
-            local vals={
-                math.floor(col.R*255+0.5),
-                math.floor(col.G*255+0.5),
-                math.floor(col.B*255+0.5),
-            }
-            for i,box in ipairs(rgbBoxes) do
-                if not box:IsFocused() then box.Text=tostring(vals[i]) end
-            end
-            styleTab(fillTab,editTarget=="fill")
-            styleTab(outlineTab,editTarget=="outline")
-        end
-        local function writeEditedColor()
-            local st=state[editTarget]
-            setTargetColor(editTarget,Color3.fromHSV(st.h,st.s,st.v))
-            updatePickerVisuals()
-            refreshAllHighlights()
-        end
-        local function applyHSV(h,s,v)
-            local st=state[editTarget]
-            st.h=math.clamp(h,0,1)
-            st.s=math.clamp(s,0,1)
-            st.v=math.clamp(v,0,1)
-            writeEditedColor()
-        end
-        local function applyColor(c)
-            state[editTarget]=stateFromColor(c,state[editTarget])
-            setTargetColor(editTarget,c)
-            updatePickerVisuals()
-            refreshAllHighlights()
-        end
-        local function setEditTarget(which)
-            editTarget=which
-            state[which]=stateFromColor(getTargetColor(which),state[which])
-            updatePickerVisuals()
-        end
-        local function copyColor(from,to)
-            local c=getTargetColor(from)
-            state[to]={h=state[from].h,s=state[from].s,v=state[from].v}
-            setTargetColor(to,c)
-            updatePickerVisuals()
-            refreshAllHighlights()
-        end
-        local function parseHex(txt)
-            local h=tostring(txt or ""):gsub("#",""):gsub("%s","")
-            if #h==3 then
-                h=h:sub(1,1):rep(2)..h:sub(2,2):rep(2)..h:sub(3,3):rep(2)
-            end
-            if #h~=6 or h:find("[^%x]") then return nil end
-            local r=tonumber(h:sub(1,2),16)
-            local g=tonumber(h:sub(3,4),16)
-            local b=tonumber(h:sub(5,6),16)
-            if not (r and g and b) then return nil end
-            return Color3.fromRGB(r,g,b)
-        end
-
-        fillTab.MouseButton1Click:Connect(function() setEditTarget("fill") end)
-        outlineTab.MouseButton1Click:Connect(function() setEditTarget("outline") end)
-        copyFillBtn.MouseButton1Click:Connect(function() copyColor("fill","outline") end)
-        copyOutlineBtn.MouseButton1Click:Connect(function() copyColor("outline","fill") end)
-        hexBox.FocusLost:Connect(function()
-            local c=parseHex(hexBox.Text)
-            if c then applyColor(c) else updatePickerVisuals() end
-        end)
-        for i,box in ipairs(rgbBoxes) do
-            box.FocusLost:Connect(function()
-                local n=tonumber(box.Text)
-                if not n then updatePickerVisuals() return end
-                n=math.clamp(math.floor(n+0.5),0,255)
-                local c=getTargetColor(editTarget)
-                local r=math.floor(c.R*255+0.5)
-                local g=math.floor(c.G*255+0.5)
-                local b=math.floor(c.B*255+0.5)
-                if i==1 then r=n elseif i==2 then g=n else b=n end
-                applyColor(Color3.fromRGB(r,g,b))
-            end)
-        end
-
-        local dragMode=nil
-        local function svAt(i)
-            local ap=sv.AbsolutePosition
-            local as=sv.AbsoluteSize
-            if as.X<=0 or as.Y<=0 then return end
-            local x=math.clamp((i.Position.X-ap.X)/as.X,0,1)
-            local y=math.clamp((i.Position.Y-ap.Y)/as.Y,0,1)
-            applyHSV(state[editTarget].h,x,1-y)
-        end
-        local function hueAt(i)
-            local ap=hue.AbsolutePosition
-            local as=hue.AbsoluteSize
-            if as.X<=0 then return end
-            local x=math.clamp((i.Position.X-ap.X)/as.X,0,1)
-            applyHSV(x,state[editTarget].s,state[editTarget].v)
-        end
-        svHit.InputBegan:Connect(function(i)
-            if i.UserInputType==Enum.UserInputType.MouseButton1 or i.UserInputType==Enum.UserInputType.Touch then
-                dragMode="sv"
-                svAt(i)
-            end
-        end)
-        hueHit.InputBegan:Connect(function(i)
-            if i.UserInputType==Enum.UserInputType.MouseButton1 or i.UserInputType==Enum.UserInputType.Touch then
-                dragMode="hue"
-                hueAt(i)
-            end
-        end)
-        reg(UserInputService.InputChanged:Connect(function(i)
-            if i.UserInputType~=Enum.UserInputType.MouseMovement and i.UserInputType~=Enum.UserInputType.Touch then return end
-            if dragMode=="sv" then svAt(i)
-            elseif dragMode=="hue" then hueAt(i) end
-        end))
-        reg(UserInputService.InputEnded:Connect(function(i)
-            if i.UserInputType==Enum.UserInputType.MouseButton1 or i.UserInputType==Enum.UserInputType.Touch then
-                dragMode=nil
-            end
-        end))
-
-        refreshColorPicker=function()
-            state.fill=stateFromColor(HL.fillColor,state.fill)
-            state.outline=stateFromColor(HL.outlineColor,state.outline)
-            updatePickerVisuals()
-        end
-        refreshColorPicker()
+        local hlRow2=mkF({Size=UDim2.new(1,0,0,28),BackgroundTransparency=1,LayoutOrder=19},toolP)
+        for i=5,8 do mkColorBtn(hlPresets[i], hlRow2, (i-5)*(colW+3)) end
 
         mkSec("HIGHLIGHT STYLE", toolP, 20)
 
@@ -17766,10 +15923,6 @@ mkSlider(modSF,"Form Offset Y",-50,50,formOffsetY,14,function(v) formOffsetY=v e
         local hlOutlineBtn=mkToggleBtn({Size=UDim2.new(1,0,0,28),BackgroundColor3=PAL.B_DEF,
             Text="Outline: ON",TextColor3=PAL.T1,TextSize=11,Font=Enum.Font.Gotham,LayoutOrder=22},toolP,
             function() return HL.outlineTransparency == 0 end)
-        local hlOutlineOn = HL.outlineTransparency == 0
-        hlOutlineBtn.BackgroundColor3 = hlOutlineOn and PAL.ON or PAL.B_DEF
-        hlOutlineBtn.TextColor3       = hlOutlineOn and PAL.ON_TXT or PAL.T1
-        hlOutlineBtn.Text = "Outline: "..(hlOutlineOn and "ON" or "OFF")
         hlOutlineBtn.MouseButton1Click:Connect(function()
             HL.outlineTransparency = HL.outlineTransparency == 0 and 1 or 0
             local on = HL.outlineTransparency == 0
@@ -17785,10 +15938,6 @@ mkSlider(modSF,"Form Offset Y",-50,50,formOffsetY,14,function(v) formOffsetY=v e
             Text="Through Walls: ON",TextColor3=PAL.ON_TXT,
             TextSize=11,Font=Enum.Font.Gotham,LayoutOrder=23},toolP,
             function() return HL.depthMode == Enum.HighlightDepthMode.AlwaysOnTop end)
-        local hlDepthOn = HL.depthMode == Enum.HighlightDepthMode.AlwaysOnTop
-        hlDepthBtn.BackgroundColor3 = hlDepthOn and PAL.ON or PAL.B_DEF
-        hlDepthBtn.TextColor3       = hlDepthOn and PAL.ON_TXT or PAL.T1
-        hlDepthBtn.Text = "Through Walls: "..(hlDepthOn and "ON" or "OFF")
         hlDepthBtn.MouseButton1Click:Connect(function()
             local throughWalls = HL.depthMode == Enum.HighlightDepthMode.AlwaysOnTop
             HL.depthMode = throughWalls
@@ -17821,27 +15970,11 @@ mkSlider(modSF,"Form Offset Y",-50,50,formOffsetY,14,function(v) formOffsetY=v e
 
         mkDiv(toolP,27)
         mkSec("SELECTION FILTERS", toolP, 28)
-        local multiPartBtn=mkToggleBtn({Size=UDim2.new(1,0,0,28),BackgroundColor3=PAL.B_DEF,
-            Text="Select Multi-Part: ON",TextColor3=PAL.T1,TextSize=11,Font=Enum.Font.Gotham,LayoutOrder=28.5},toolP,
-            function() return allowMultiPart end)
-        multiPartBtn.BackgroundColor3=allowMultiPart and PAL.ON or PAL.B_DEF
-        multiPartBtn.TextColor3=allowMultiPart and PAL.ON_TXT or PAL.T1
-        multiPartBtn.Text="Select Multi-Part: "..(allowMultiPart and "ON" or "OFF")
-        multiPartBtn.MouseButton1Click:Connect(function()
-            allowMultiPart = not allowMultiPart
-            multiPartBtn.BackgroundColor3=allowMultiPart and PAL.ON or PAL.B_DEF
-            multiPartBtn.TextColor3=allowMultiPart and PAL.ON_TXT or PAL.T1
-            multiPartBtn.Text="Select Multi-Part: "..(allowMultiPart and "ON" or "OFF")
-            refreshToggle(multiPartBtn)
-        end)
         mkL({Size=UDim2.new(1,0,0,14),Text="only parts bigger/smaller than the size below get selected",
             TextColor3=PAL.T3,TextSize=9,Font=Enum.Font.Gotham,TextXAlignment=Enum.TextXAlignment.Left,LayoutOrder=29},toolP)
         local sizeFilterBtn=mkToggleBtn({Size=UDim2.new(1,0,0,28),BackgroundColor3=PAL.B_DEF,
             Text="Size Filter: OFF",TextColor3=PAL.T1,TextSize=11,Font=Enum.Font.Gotham,LayoutOrder=30},toolP,
             function() return sizeFilterOn end)
-        sizeFilterBtn.BackgroundColor3=sizeFilterOn and PAL.ON or PAL.B_DEF
-        sizeFilterBtn.TextColor3=sizeFilterOn and PAL.ON_TXT or PAL.T1
-        sizeFilterBtn.Text="Size Filter: "..(sizeFilterOn and "ON" or "OFF")
         sizeFilterBtn.MouseButton1Click:Connect(function()
             sizeFilterOn = not sizeFilterOn
             sizeFilterBtn.BackgroundColor3=sizeFilterOn and PAL.ON or PAL.B_DEF
@@ -18070,7 +16203,7 @@ local function buildNpcControlTab(npcControlPanel, npcStat)
     mkSlider(npcControlPanel,"Jump Power",0,200,50,12,function(v)
         if npcTarget then local h=npcTarget:FindFirstChildOfClass("Humanoid"); if h then h.JumpPower=v end end end)
 
-    mkDiv(npcControlPanel,13); mkSec("LIFECYCLE",npcControlPanel,14) 
+    mkDiv(npcControlPanel,13); mkSec("LIFECYCLE",npcControlPanel,14) -- jizztop was here
     do
         local _,hb,kb=mkRow2(npcControlPanel,16,
             {BackgroundColor3=PAL.B_GRN,Text=" Heal",TextColor3=Color3.new(1,1,1),TextSize=11,Font=Enum.Font.Gotham},
@@ -18352,7 +16485,6 @@ local function bindKeyToButton(button, key)
     buttonOriginalAppearance[button].text = originalText
     
     local conn = UserInputService.InputBegan:Connect(function(inp, gameProcessed)
-        if inp.KeyCode == Enum.KeyCode.X then return end
         if inp.KeyCode == key and UserInputService:GetFocusedTextBox() == nil then
             if button and button.Parent then
                 local modeName = nil
@@ -18578,7 +16710,7 @@ if savedKeybinds then
         _gOk2, _gKey = pcall(function()
             return Enum.KeyCode[keyName]
         end)
-        if _gOk2 and _gKey and _gKey ~= Enum.KeyCode.X then
+        if _gOk2 and _gKey then
             function scanButtons(parent)
                 if not parent then return end
                 for _, child in ipairs(parent:GetDescendants()) do
@@ -18631,10 +16763,10 @@ reg(UserInputService.InputBegan:Connect(function(inp, gameProcessed)
             return
         end
         if key == Enum.KeyCode.W or key == Enum.KeyCode.A or key == Enum.KeyCode.S
-        or key == Enum.KeyCode.D or key == Enum.KeyCode.Space or key == Enum.KeyCode.X then
+        or key == Enum.KeyCode.D or key == Enum.KeyCode.Space then
             resetButtonAppearance(keybindSettingButton)
             keybindSettingButton = nil
-            toast("movement/mode keys are reserved", "warn")
+            toast("movement keys are reserved", "warn")
             return
         end
 
@@ -18707,7 +16839,7 @@ reg(UserInputService.InputBegan:Connect(function(inp, gameProcessed)
                         button.TextColor3 = clickSelActive and PAL.ON_TXT or PAL.T1
                         button.Text = "Click-Select: "..(clickSelActive and "ON" or "OFF")
                         if buttonKeybinds[button] and buttonKeybinds[button].originalText then
-                            button.Text = button.Text .. " [" .. buttonKeybinds[button].key.Name .. "]"
+                            button.Text = button.Text .. " [" .. keyName .. "]"
                         end
                         refreshAllToggles()
                     end)
@@ -18746,7 +16878,7 @@ reg(UserInputService.InputBegan:Connect(function(inp, gameProcessed)
                         button.TextColor3 = frozen and PAL.ON_TXT or PAL.T1
                         button.Text = "Formation Freeze: "..(frozen and "ON" or "OFF")
                         if buttonKeybinds[button] and buttonKeybinds[button].originalText then
-                            button.Text = button.Text .. " [" .. buttonKeybinds[button].key.Name .. "]"
+                            button.Text = button.Text .. " [" .. keyName .. "]"
                         end
                         refreshAllToggles()
                     end)
@@ -19033,7 +17165,7 @@ local function boxEvaluate(a, b)
 end
 reg(UserInputService.InputChanged:Connect(function(input, gpe)
     if not boxDragging then return end
-    if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+    if input.UserInputType == Enum.UserInputType.MouseMovement then
         boxCur = UserInputService:GetMouseLocation()
         updateBoxOverlay()
     end
@@ -19054,7 +17186,6 @@ reg(Mouse.Button1Down:Connect(function()
         return
     end
     if boxOverUI(UserInputService:GetMouseLocation()) then return end
-    updateMouseHit()
     if boxSelectOn then
         if UserInputService:GetFocusedTextBox() then return end
         local mp = UserInputService:GetMouseLocation()
@@ -19063,13 +17194,6 @@ reg(Mouse.Button1Down:Connect(function()
         boxStart = mp
         boxCur = mp
         updateBoxOverlay()
-        return
-    end
-    _handPointActiveSnap = nil
-    if handPointActive() then
-        handPointHeld = true
-        handPointStretchAt = tick()
-        handPointTapUntil = tick() + 0.45
         return
     end
     local clickTarget = Mouse.Target
@@ -19579,19 +17703,6 @@ dv2TouchConns = dv2TouchConns or {}
         return
     end
 
-    if activeMode=="Cage" and #selectedParts > 0 then
-        if cageState == "hold" then
-            cageState = "return"
-            cageStart = tick()
-        elseif cageState == "idle" then
-            cageTarget = currentMouseHit
-            cageState = "form"
-            cageStart = tick()
-            cageBoomed = false
-        end
-        return
-    end
-
     if activeMode=="Geyser" and #selectedParts > 0 then
         local clickTarget = Mouse.Target
         local foundPlr = nil
@@ -19618,11 +17729,6 @@ dv2TouchConns = dv2TouchConns or {}
         end
         geyserPlayer = foundPlr
         geyserSpot = currentMouseHit
-        geyserTrackOrigin = Vector3.zero
-        if foundPlr and foundPlr.Character then
-            local foundRoot = foundPlr.Character:FindFirstChild("HumanoidRootPart")
-            if foundRoot then geyserTrackOrigin = foundRoot.Position end
-        end
         geyserHoldC = nil
         geyserState = "stage"
         geyserStart = tick()
@@ -19692,26 +17798,57 @@ dv2TouchConns = dv2TouchConns or {}
     end
 
     if activeMode=="Satellite" and #selectedParts > 0 then
+        local now = tick()
         satTarget = currentMouseHit
-        satState = "move"
-        satStart = tick()
-        for _, part in ipairs(selectedParts) do
-            if satTouchConns[part] then
-                pcall(function() satTouchConns[part]:Disconnect() end)
-            end
-            satTouchConns[part] = part.Touched:Connect(function(hit)
-                if not hit or not hit.Parent or hit.Anchored then return end
-                if isVelImmune(hit) then return end
-                if hit == workspace.Terrain or hit == part then return end
-                if isSelected(hit) then return end
-                if isLocalPlayerPart(hit) then return end
-                if satState ~= "blast" then return end
+        for i = 1, #selectedParts do
+            if selectedParts[i] then
+                local part = selectedParts[i]
+                satFired[part] = now
+
+ 
                 pcall(function()
-                    local dir = hit.Position - part.Position
-                    dir = dir.Magnitude > 0.001 and dir.Unit or Vector3.new(0, -1, 0)
-                    deathFlingHit(hit, dir)
+                    part.AssemblyAngularVelocity = Vector3.new(
+                        (math.random() - 0.5) * 20000,
+                        (math.random() - 0.5) * 20000,
+                        (math.random() - 0.5) * 20000
+                    )
+
+                    local toTarget = satTarget - part.Position
+                    local toDir = toTarget.Magnitude > 0.01 and toTarget.Unit or Vector3.new(0, 1, 0)
+                    part.AssemblyLinearVelocity = toDir * 4000 + Vector3.new(
+                        (math.random() - 0.5) * 800,
+                        (math.random() - 0.5) * 800 + 400,
+                        (math.random() - 0.5) * 800
+                    )
                 end)
-            end)
+
+
+                if satTouchConns[part] then
+                    pcall(function() satTouchConns[part]:Disconnect() end)
+                end
+                satTouchConns[part] = part.Touched:Connect(function(hit)
+                    if not hit or not hit.Parent or hit.Anchored then return end
+                    if isVelImmune(hit) then return end
+                    if hit == workspace.Terrain then return end
+                    if isSelected(hit) then return end
+                   if isLocalPlayerPart(hit) then return end
+                    if isLocalPlayerPart(hit) then return end
+                    pcall(function()
+                        part.AssemblyAngularVelocity = Vector3.new(
+                            (math.random() - 0.5) * 1e16,
+                            (math.random() - 0.5) * 1e16,
+                            (math.random() - 0.5) * 1e16
+                        )
+                        local bdiff = hit.Position - part.Position
+                        local burstDir = bdiff.Magnitude > 0.001 and bdiff.Unit or Vector3.new(0, 1, 0)
+                        part.AssemblyLinearVelocity = burstDir * 350000 + Vector3.new(
+                            (math.random() - 0.5) * 8000,
+                            (math.random() - 0.5) * 8000,
+                            (math.random() - 0.5) * 8000
+                        )
+                    end)
+                end)
+            end
         end
         return
     end
@@ -19848,8 +17985,6 @@ dv2TouchConns = dv2TouchConns or {}
 end))
 
 reg(Mouse.Button1Up:Connect(function()
-    handPointHeld = false
-    handPointStretchAt = tick()
     isDrawing=false
     currentTrail = nil
     if activeMode=="Stickman" then
@@ -19936,12 +18071,7 @@ reg(UserInputService.InputBegan:Connect(function(inp,gpe)
                 pcall(hollowPurpleArm)
             end
         elseif inp.KeyCode==Enum.KeyCode.X then
-            if keybindSettingButton then return end
-            local nowX = tick()
-            if (_G._hpXAt or 0) + 0.12 > nowX then return end
-            _G._hpXAt = nowX
             hpBlueOn = not hpBlueOn
-            hpBlueGen = (hpBlueGen or 0) + 1
             if not hpBlueOn then
                 hpBlueC = nil
                 hpBlueR = nil
@@ -20056,26 +18186,18 @@ reg(UserInputService.InputBegan:Connect(function(inp,gpe)
     if inp.KeyCode==Enum.KeyCode.Q and activeMode=="Stickman" then
         stickFaceMode = (stickFaceMode + 1) % 5
     end
-    if inp.KeyCode==Enum.KeyCode.V and activeMode=="Stickman" then
-        stickHeliActive = not stickHeliActive
-    end
     if inp.KeyCode==Enum.KeyCode.X and activeMode=="Stickman" then
         stickGunActive = true
-        stickGunCharge = {}
-        stickGunChargeT0 = tick()
     end
 end))
 reg(UserInputService.InputEnded:Connect(function(inp)
     if inp.KeyCode==Enum.KeyCode.X then
         stickGunActive = false
-        stickGunCharge = {}
     end
     if inp.KeyCode==Enum.KeyCode.B then
         pcall(handGunEnd)
     end
     if inp.UserInputType == Enum.UserInputType.MouseButton1 then
-        handPointHeld = false
-        handPointStretchAt = tick()
         stickPokeHeld = false
         if stickPoke and not stickPoke.retractAt then stickPoke.retractAt = tick() end
     end
@@ -20084,71 +18206,37 @@ reg(UserInputService.InputBegan:Connect(function(inp, gpe)
     if gpe then return end
     if UserInputService:GetFocusedTextBox() then return end
     if inp.KeyCode==Enum.KeyCode.Z and activeMode=="Hand" then
-        handMousePoint = false
-        handPointReset()
         handFist = not handFist
-        handIdleAct = ""
-        handIdleNext = animClock + 1.5
     end
     if inp.KeyCode==Enum.KeyCode.X and activeMode=="Hand" then
-        handMousePoint = false
-        handPointReset()
         handBird = not handBird
-        handIdleAct = ""
-        handIdleNext = animClock + 1.5
     end
     if inp.KeyCode==Enum.KeyCode.Q and activeMode=="Hand" then
-        handMousePoint = false
-        handPointReset()
-        if handSnapStage ~= "idle" then pcall(handSnapEnd) end
         handFist = false
         handBird = false
-        handGesture = (handGesture + 1) % 15
-        handGestureAt = animClock
-        handIdleAct = ""
-        handIdleNext = animClock + 3
+        handGesture = (handGesture + 1) % 7
     end
     if inp.KeyCode==Enum.KeyCode.Q and activeMode=="Face" then
         faceMood = ((faceMood or 0) + 1) % 4
     end
     if inp.KeyCode==Enum.KeyCode.U and activeMode=="Hand" then
         handMousePoint = not handMousePoint
-        handPointReset()
-        if handMousePoint then
-            handGesture = 0
-            handFist = false
-            handBird = false
-            handWaveUntil = 0
-        end
-        handIdleAct = ""
-        handIdleNext = animClock + 1.5
     end
     if inp.KeyCode==Enum.KeyCode.Y and activeMode=="Hand" then
-        handMousePoint = false
-        handPointReset()
         handWaveStart = tick()
         handWaveUntil = tick() + 1.9
-        handIdleAct = ""
     end
     if inp.KeyCode==Enum.KeyCode.C and activeMode=="Hand" then
-        _handPointActiveSnap = nil
         pcall(handFlickFire)
     end
     if inp.KeyCode==Enum.KeyCode.B and activeMode=="Hand" then
-        _handPointActiveSnap = nil
         pcall(handGunFire)
     end
     if inp.KeyCode==Enum.KeyCode.H and activeMode=="Hand" then
-        _handPointActiveSnap = nil
         pcall(crushFire)
     end
     if inp.KeyCode==Enum.KeyCode.V and activeMode=="Hand" then
-        _handPointActiveSnap = nil
         pcall(handSlapFire)
-    end
-    if inp.KeyCode==Enum.KeyCode.G and activeMode=="Hand" then
-        _handPointActiveSnap = nil
-        pcall(handSnapFire)
     end
 end))
 
@@ -20285,7 +18373,7 @@ end))
 
 reg(RunService.Heartbeat:Connect(function()
     if NX and NX.dead then return end
-    if (mouseHitAt or 0) == 0 or (tick() - (mouseHitAt or 0)) >= ((#selectedParts == 0 and not spcActive) and 0.25 or 1/30) then
+    if (mouseHitAt or 0) == 0 or (tick() - (mouseHitAt or 0)) >= 1/30 then
         mouseHitAt = tick()
         updateMouseHit()
     end
@@ -20414,8 +18502,6 @@ if not hasFileSystem then
         pcall(function() toast("no filesystem - settings won't save") end)
     end)
 end
-anchoredAuditParams = OverlapParams.new()
-anchoredAuditParams.FilterType = Enum.RaycastFilterType.Exclude
 
 reg(RunService.Heartbeat:Connect(function()
     if NX and NX.dead then return end
@@ -20433,12 +18519,14 @@ reg(RunService.Heartbeat:Connect(function()
         end
     end
     local char = LP.Character
-    anchoredAuditParams.FilterDescendantsInstances = {char, workspace.Terrain}
+    local params = OverlapParams.new()
+    params.FilterType = Enum.RaycastFilterType.Exclude
+    params.FilterDescendantsInstances = {char, workspace.Terrain}
     local seen = {}
     local ownerFn = isnetworkowner or isNetworkOwner or function() return false end
     for _, src in ipairs(selectedParts) do
         if src and src.Parent then
-            local ok, parts = pcall(function() return workspace:GetPartBoundsInRadius(src.Position, anchoredAuditRadius, anchoredAuditParams) end)
+            local ok, parts = pcall(function() return workspace:GetPartBoundsInRadius(src.Position, anchoredAuditRadius, params) end)
             if ok and parts then
                 for _, p in ipairs(parts) do
                     if not seen[p] and p:IsA("BasePart") then
@@ -20479,16 +18567,16 @@ reg(RunService.RenderStepped:Connect(function(dt)
 end))
 _G._catalystConns = connections
 if vrEnabled and type(_vrUpdateKeys) == "function" then pcall(_vrUpdateKeys) end
-if type(sethiddenproperty) ~= "function" then toast("no sethiddenproperty, ownership will be way worse", "warn", true) end
-if type(gethui) ~= "function" then toast("no gethui, alot more detection risk", "warn", true) end
-if type(setfflag) ~= "function" then toast("no setfflag, ownership might be worse", "warn", true) end
+if type(sethiddenproperty) ~= "function" then toast("no sethiddenproperty - ownership worse", "warn", true) end
+if type(gethui) ~= "function" then toast("no gethui - more detection risk", "warn", true) end
+if type(setfflag) ~= "function" then toast("no setfflag - ownership may be worse", "warn", true) end
 setFFlagCompat("DFIntMinClientSimulationRadius", 2147000000)
 setFFlagCompat("DFIntMinimalSimRadiusBuffer", 2147000000)
 setFFlagCompat("DFIntMaxClientSimulationRadius", 2147000000)
 setFFlagCompat("PhysicsSendPhysics", true)
 print("catalyst loaded")
 wait(2)
-print("catalyst: magic edition") -- heeelp heeelp, help meeeeeee, heeeeeeeeeeelllp
+print("catalyst: witness edition") -- heeelp heeelp, help meeeeeee, heeeeeeeeeeelllp
 wait(1)
 warn("CATALYST ON TOP!!!!")
 -- i am the scary lion!
