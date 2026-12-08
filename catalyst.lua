@@ -7174,11 +7174,17 @@ function hollowPurpleArm()
     local blueGen = hpBlueGen
     for p, c in pairs(hpConns) do pcall(function() c:Disconnect() end) end
     hpConns = {}
-    for _, p in ipairs(selectedParts) do
+    for idx, p in ipairs(selectedParts) do
         if p and p.Parent then
+            local redHalf = (idx % 2 == 0)
             hpConns[p] = p.Touched:Connect(function(hit)
-                if hpStage ~= "shot" and hpRedStage ~= "beam" and hpRedStage ~= "return" and not hpBlueOn then return end
-                if hpBlueOn and blueGen ~= hpBlueGen then return end
+                local redActive = hpStage == "shot" or hpRedStage == "beam" or hpRedStage == "return"
+                local blueActive = hpBlueOn and blueGen == hpBlueGen
+                if redHalf then
+                    if not redActive then return end
+                else
+                    if not blueActive then return end
+                end
                 if not (hit and hit.Parent and not hit.Anchored) then return end
                 if isVelImmune(hit) then return end
                 if hit == workspace.Terrain or hit == p then return end
@@ -8409,11 +8415,13 @@ return center + Vector3.new(x, 0, z)
             local pr     = 1 - (f / dropH)
             local strand = (index - 1) % 2
             local a      = pr * 3 * math.pi * 2 + t * 1.6 + strand * math.pi
-            local r      = (tight and 1.5 or 3) * scR
+            local r      = tight and 1.5 or 3
+            local rx     = math.max(r * scX, 1)
+            local rz     = math.max(r * scZ, 1)
             return Vector3.new(
-                satTarget.X + math.cos(a) * r * scX,
+                satTarget.X + math.cos(a) * rx,
                 topY - f,
-                satTarget.Z + math.sin(a) * r * scZ)
+                satTarget.Z + math.sin(a) * rz)
         end
         local satPhase = (index - 1) / math.max(total, 1)
         if satState == "idle" then
@@ -9764,6 +9772,7 @@ return center + Vector3.new(x, 0, z)
         return mHit + (partOffsets[part] or Vector3.zero) * 0.5
 
     elseif activeMode=="Boomerang" then
+        local u = ratio
         local rootBm2 = char and char:FindFirstChild("HumanoidRootPart")
         local homeC   = (rootBm2 and rootBm2.Position or mHit) + Vector3.new(0, 7 * scY, 0)
         local centerB, travelD, tiltB
@@ -16733,7 +16742,7 @@ function buildPartsPanel(Cont, mPanels)
             Crown="Crown\nTarget: Around Player (rp) - spiked ring + inner ring\nControls: Auto around you\nLook: parts form two rings above your head that slowly turn - an outer ring with every other part spiked outward, plus a smaller flat inner ring\nMath: isSpike=(idx%2==0) a=spoke*2pi+t*0.24 r=formRadius outer 2x inner 0.65 y 10*scY /7*scY",
             Swarm="Swarm\nTarget: Formation Target - wander + jitter\nControls: Move Target\nLook: parts drift in slow irregular wandering loops around the Target with a fast angry buzz layered on top; every part has its own permanently irregular rates, so the cloud never repeats and never visibly syncs\nMath: 2-octave value noise wander *formRadius + 1-octave value noise buzz at 9-12x the wander rate",
             Minigun="Minigun\nRotary barrels fire streams at Formation Target\nControls: Auto cycles barrels, MG Fire Rate shots/sec, MG Spread cone\nLook: parts arrange as spinning gun barrels on a ring that take turns spitting streams at the Target, feed lines trailing behind each muzzle\nMath: B=2-5 barrels on rotating ring, feed lines behind muzzle, 0.22s flights, contact-only fling with no victim velocity writes",
-            Satellite="Satellite\nTarget: High orbit 14*scY around player, on click the ring moves above the clicked spot and drills a DNA double helix down through it\nControls: Click to set satTarget (mouse)\nLook: parts idle in a high ring far above you; on click the whole ring slides over the clicked spot and twists into a spinning double helix, then drills straight down through the spot in a tighter double helix at high speed, tumbling at 1e16, before flying home\nMath: idle ring 3.5*scX min 2 high 14*scY, move 0.45s ease into the helix, helix uses the DNA math (2 strands, 3 turns over the drop, move radius 3*scR, blast tightens to 1.5*scR) with fall=(phase*dropH+(rt-satStart)*55)%dropH, blast 1.6s return 0.8s, contact-only fling",
+            Satellite="Satellite\nTarget: High orbit 14*scY around player, on click the ring moves above the clicked spot and drills a DNA double helix down through it\nControls: Click to set satTarget (mouse)\nLook: parts idle in a high ring far above you; on click the whole ring slides over the clicked spot and twists into a spinning double helix, then drills straight down through the spot in a tighter double helix at high speed, tumbling at 1e16, before flying home\nMath: idle ring 3.5*scX min 2 high 14*scY, move 0.45s ease into the helix, helix uses the DNA math (2 strands, 3 turns over the drop, move radius 3*scX/Z, blast tightens to 1.5*scX/Z, both single-scaled so the column stays thinner than the idle ring) with fall=(phase*dropH+(rt-satStart)*55)%dropH, blast 1.6s return 0.8s, contact-only fling",
             Seek="Seek\nTarget: Nearest NPC within 200 else Formation Target\nControls: Auto chase\nLook: parts pile onto the nearest NPC within 200 studs and ride it around; with no NPC nearby they cluster at the Target\nMath: getNearestNPC 200 if found -> npcRoot+offset*0.5 else Target+offset",
             Stickman="Billy\nFull stick figure with face, walk, arms, beam, dance, crawl\nTarget: Around Player\nControls:\n Move = walk (walkPhase+=dt*spd*0.35*sgn)\n J = switch arm\n T = TPose\n P = slap 0.5s burst reaching mouse\n C = beam hold\n Y = wave 1.9s\n U = dance (arm flail) off-spider / STICK BUG body bob side to side while spider is on\n Z = spider toggle (head core, 8 legs, procedural gait - one leg steps at a time, contralateral anti-phase (each leg is half a cycle from its opposite-side partner, and the same-side offset grows with speed from a metachronal wave into the real I+IV vs II+III alternating tetrapod), foot re-targets to a fresh surface probe which prefers the wall side over the floor when there is no ground, and leg bones are clipped against geometry, lifts then plants)\n Q = face mode 0-4\n X hold = charge (1 part per second joins spiral from tip inward), click = all charged parts fire + 2.4s grind\n V = arm helicopter (both arms T-pose spin around body)\n Mouse = aim arm\n Click (spider on) = hold to poke: a randomly chosen front leg (1 or 5, no pattern) keeps jabbing at the mouse and tracks it live, then retracts on release\nLook: parts assemble into a walking stick figure (head band, torso, arms, legs by index order) that strides with your movement, aims an arm at your mouse, and can T-pose, slap, beam, wave, dance, or spider-crawl; C stretches the aimed arm into a spinning fling lance shoulder-to-mouse that detonates on contact\nMath:\n walkPhase+=dt*spd*0.35*sgn\n u head 0.10-0.22 torso 0.22-0.37 arms 0.37-0.73 legs 0.73-1\n head/face tilt to mouse, legs sin/cos walk, face 10 parts eyes/brows/mouth, beam k=(u-lo)/(hi-lo) lerp shoulder->target spin 1e16 contact-only touch, self 500k ram",
             Slinky="Slinky\nTarget: Mouse trail history (like Comet but spaced by formRadius)\nControls: Move mouse to leave slinkyHistory\nLook: parts string out along your recent mouse trail like a slinky, spaced by formRadius - wiggle the mouse to see it snake\nMath: step=index*(formRadius*0.35+1.5) idx=#history-step pos=history[idx]+off*0.35",
@@ -16754,7 +16763,7 @@ function buildPartsPanel(Cont, mPanels)
             Heart="Heart\nTarget: In front of Player (not Formation Target) facing your look - classic heart\nControls: Auto in front of you\nLook: parts arrange into the classic pixel-heart curve floating in front of you, turning with your look direction\nMath: origin=rp look/right/up theta=ratio*2pi+t heartScale=formRadius*0.8 x=16*sin^3 y=13*cos-5*cos2-2*cos3-cos4 localPos*heartScale*0.05+5",
             Wings="Wings\nTarget: Around Player - membrane wing pair off the back\nControls: Auto\nLook: parts form two solid wing surfaces (span stations x chord rows), tapered to the tips, swept trailing edge, flapping from shoulder hinges with tip lag\nMath: perWing grid COLSxROWS spanLen=formRadius*2.2 chord taper 1-0.62*span flap=sin(t*4-span*1.6)*0.55+0.12 shoulder 2",
             Tree="Tree\nTarget: Formation Target - binary fractal tree\nControls: Move Target, X/Z widen the canopy, Y sets height\nLook: the biggest parts stack into a trunk while every other part hangs at its heap node - even children grow the leader shoot, odd children split wide, each level re-lifted so the crown rises instead of discing and the smallest parts cap the tips; the canopy turns slowly as one\nMath: size-ranked snapshot trunk=clamp(12%) node=rank-trunk depth=floor(log2) split -0.15/+0.6 Rodrigues parent golden planes +0.15 apical seg 3.0avg*0.72^level yaw t*0.5",
-            ["Hollow Porpole"]="Hollow Porpole\nTarget: your own character - two orbs parked wide at your left and right hands, then one merged mass fired down your facing\nControls: Left Mouse = fire (idle only). Click again during the shot to cancel it and snap back to idle. Hold Left Mouse to keep the merged sphere hanging and still aimable for as long as you like - it fires 1s after you let go. Turn to aim the orbs and the shot\nZ = RED beam along your camera look (idle-only, cancelled by firing Hollow Purple), X = BLUE blob that follows the mouse and stays active after hitting something (anytime)\nLook: two small dense orbs sit wide at your sides and idle-tumble. Clicking consumes that click, so it will not also select or deselect a part - if you want to change the selection, deselect first. On click they hold their spacing and slide forward to 34 studs, then hold there and converge slowly, accelerating the closer they get, until they run into each other and pass through the centre line while still small - and only then do they combine and inflate into ONE filled sphere 5x the orb radius, parked 34 studs ahead so it never touches you. The completed sphere then hangs there for a full second, spinning, before it screams away along your facing for 10s, dragging a 1e16 spin and dragging everything it touches with it, then both orbs re-form at your sides\nMath: orbR=((sum d^3)*3/(4*pi*0.5))^(1/3) from the fuller half, floored at 1.6x idleR=orbR/5 side=4.8*formSizeX/10 so the X slider sets the gap and Y only sets height, fwd=6+28*fw unscaled studs, golden-angle ball, shell r=(cumVol/halfVol)^(1/3) per half sorted small-to-big so each part gets room for its own size instead of clipping tumble=yaw(t*1.7)+pitch(t*1.1) charge=2.6s three-phase, forward ease-in-out 0-45%, converge ease-in k^2 45-78% overshooting to 1.1 so the orbs cross the centre line, then inflate 78-100% which is the ONLY segment that grows the radius, and it grows on its own smoothstep while mc returns to exactly 1.0 so the two centres end coincident, side*(1-mc), hold=1.0s at full radius, aim re-captured from the live facing every frame while the button is held so the sphere tracks where you look, and the hold only expires 1s after release, shot=hpAim*75 with the target racing at the same speed, per-part 1e16 angular, contact-only touch with no victim velocity writes",
+            ["Hollow Porpole"]="Hollow Porpole\nTarget: your own character - two orbs parked wide at your left and right hands, then one merged mass fired down your facing\nControls: Left Mouse = fire (idle only). Click again during the shot to cancel it and snap back to idle. Hold Left Mouse to keep the merged sphere hanging and still aimable for as long as you like - it fires 1s after you let go. Turn to aim the orbs and the shot\nZ = RED beam along your camera look (idle-only, cancelled by firing Hollow Purple), X = BLUE blob that follows the mouse and stays active after hitting something (anytime)\nFling is half-specific: even-index parts are red (beam and the fired shot) and only fling while red is active; odd-index parts are blue and only fling while the blue blob is on\nLook: two small dense orbs sit wide at your sides and idle-tumble. Clicking consumes that click, so it will not also select or deselect a part - if you want to change the selection, deselect first. On click they hold their spacing and slide forward to 34 studs, then hold there and converge slowly, accelerating the closer they get, until they run into each other and pass through the centre line while still small - and only then do they combine and inflate into ONE filled sphere 5x the orb radius, parked 34 studs ahead so it never touches you. The completed sphere then hangs there for a full second, spinning, before it screams away along your facing for 10s, dragging a 1e16 spin and dragging everything it touches with it, then both orbs re-form at your sides\nMath: orbR=((sum d^3)*3/(4*pi*0.5))^(1/3) from the fuller half, floored at 1.6x idleR=orbR/5 side=4.8*formSizeX/10 so the X slider sets the gap and Y only sets height, fwd=6+28*fw unscaled studs, golden-angle ball, shell r=(cumVol/halfVol)^(1/3) per half sorted small-to-big so each part gets room for its own size instead of clipping tumble=yaw(t*1.7)+pitch(t*1.1) charge=2.6s three-phase, forward ease-in-out 0-45%, converge ease-in k^2 45-78% overshooting to 1.1 so the orbs cross the centre line, then inflate 78-100% which is the ONLY segment that grows the radius, and it grows on its own smoothstep while mc returns to exactly 1.0 so the two centres end coincident, side*(1-mc), hold=1.0s at full radius, aim re-captured from the live facing every frame while the button is held so the sphere tracks where you look, and the hold only expires 1s after release, shot=hpAim*75 with the target racing at the same speed, per-part 1e16 angular, contact-only touch with no victim velocity writes",
             Tesseract="Tesseract\nTarget: Formation Target +5*scY - 4D hypercube projection\nControls: Move Target\nLook: parts trace the edges of a rotating 4D hypercube projected into 3D above the Target, morphing as the 4th dimension turns\nMath: 16 verts 2^4 edges H=max(formRadius,5)*1.35 4D rotations a1 0.55 a2 0.34 a3 0.21 persp dist/(dist-w*H) spin 0.19/0.27",
             Atom="Atom\nTarget: Formation Target - nucleus 12% + 3 shells tilted\nControls: Move Target\nLook: a pulsing cluster forms the nucleus while the rest whirl on 3 tilted electron shells at staggered speeds\nMath: nucleus pulse sin*0.12 shells 3 tilt=shell/3*pi+sin*0.25 spin 1.5+shell*0.65 r=formRadius*1.5+shell*3.2",
             Lightning="Lightning\nTarget: Cloud 34 above player to Formation Target bolt\nControls: Click to set lightningTarget\nLook: parts gather as a crackling storm cloud high above you; on click a jagged bolt lances to the Target tumbling at 1e16 with orientation off, lands, then the blast ring expands; touch flings by contact\nMath: segs 8 bolt lerp cloud->target + rand*14 stagger ratio*0.08 prog=(age-stagger)/0.35 else explode ir=2+age*9",
@@ -20479,16 +20488,16 @@ reg(RunService.RenderStepped:Connect(function(dt)
 end))
 _G._catalystConns = connections
 if vrEnabled and type(_vrUpdateKeys) == "function" then pcall(_vrUpdateKeys) end
-if type(sethiddenproperty) ~= "function" then toast("no sethiddenproperty, ownership will be way worse", "warn", true) end
+if type(sethiddenproperty) ~= "function" then toast("no sethiddenproperty, ownership will be way worse, ass executor btw holy shit", "warn", true) end
 if type(gethui) ~= "function" then toast("no gethui, alot more detection risk", "warn", true) end
 if type(setfflag) ~= "function" then toast("no setfflag, ownership might be worse", "warn", true) end
 setFFlagCompat("DFIntMinClientSimulationRadius", 2147000000)
 setFFlagCompat("DFIntMinimalSimRadiusBuffer", 2147000000)
 setFFlagCompat("DFIntMaxClientSimulationRadius", 2147000000)
-setFFlagCompat("PhysicsSendPhysics", true)
+setFFlagCompat("PhysicsSendPhysics", true) -- hi if youre reading this go listen to "man bites dog" by femtanyl
 print("catalyst loaded")
 wait(2)
 print("catalyst: magic edition") -- heeelp heeelp, help meeeeeee, heeeeeeeeeeelllp
 wait(1)
-warn("CATALYST ON TOP!!!!") -- so happy to release!
+warn("CATALYST ON TOP!!!!")
 -- i am the scary lion!
